@@ -9,7 +9,7 @@ window.SITE_CONFIG = {
   headline: "Visual tutorials and field notes on how machines actually work.",
   intro: "Interactive guides and short technical essays built from first principles — concrete numbers, clean mental models, and runnable code.",
   about: "A personal notebook of interactive tutorials and technical posts. Everything here is plain HTML, CSS, and JavaScript with zero build step.",
-  githubUrl: "https://github.com/itzolas"
+  githubUrl: "https://github.com/igtzolas179"
 };
 
 window.POSTS = [
@@ -39,7 +39,7 @@ window.POSTS = [
     summary: "One district, forty schools, four teachers per school. Zoom from CPU memory to a single warp lane, run a live 40-SM 4-resource placement simulator, break __syncthreads() in tiled matrix multiplication, and explore 1D vs. 2D name tags, coalescing, and warp divergence.",
     tags: ["CUDA", "GPU", "Tesla T4", "Systems"],
     extras: [
-      { label: "Colab T4 lab", url: "https://colab.research.google.com/github/itzolas/itzolas.github.io/blob/main/tutorials/cuda-on-t4/colab_t4_lab.ipynb", external: true },
+      { label: "Colab T4 lab", url: "https://colab.research.google.com/github/igtzolas179/igtzolas179.github.io/blob/main/tutorials/cuda-on-t4/colab_t4_lab.ipynb", external: true },
       { label: "Source (.cu)", url: "./tutorials/cuda-on-t4/src/vector_add.cu" }
     ]
   }
