@@ -1,0 +1,616 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="An intuition-first interactive guide from Decision Trees and Shannon Entropy to Random Forests and a from-scratch PyTorch Gradient Boosting implementation.">
+<title>Tree Models from Scratch: Decision Trees, Random Forests &amp; Gradient Boosting</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="../diffusion-trails-to-places/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="./styles.css">
+<script src="../diffusion-trails-to-places/vendor/katex/katex.min.js" defer></script>
+<script src="../diffusion-trails-to-places/vendor/katex/auto-render.min.js" defer></script>
+</head>
+<body id="top">
+<div class="layout">
+<nav class="toc" aria-label="Contents">
+  <span class="toc-title">Contents</span>
+  <ol>
+    <li><a href="#glance">At a glance</a></li>
+    <li><a href="#entropy"><span class="n">1.1</span>Entropy &amp; splits</a></li>
+    <li><a href="#guess-who"><span class="n">1.2</span>Guess Who? (Lab)</a></li>
+    <li><a href="#weighing"><span class="n">1.3</span>12-Ball puzzle (Lab)</a></li>
+    <li><a href="#tree-clf-reg"><span class="n">1.4</span>Classification &amp; regression</a></li>
+    <li><a href="#bias-variance"><span class="n">1.5</span>Bias vs. variance</a></li>
+    <li><a href="#random-forest"><span class="n">2</span>Random Forests (63.2%)</a></li>
+    <li><a href="#gbm-regression"><span class="n">3.1</span>GBM Regression (7 steps)</a></li>
+    <li><a href="#gbm-classification"><span class="n">3.2</span>GBM Classification &amp; log-odds</a></li>
+    <li><a href="#custom-gbm-code"><span class="n">3.3</span>Inside custom_gbm_lib.py</a></li>
+    <li><a href="#summary">Summary &amp; notebooks</a></li>
+  </ol>
+</nav>
+
+<main>
+  <div style="margin-bottom:-36px;font-family:var(--font-mono);font-size:12px;"><a href="../../index.html" style="color:var(--accent);text-decoration:none;font-weight:600;">← Home / Tutorials</a></div>
+  <div class="crumb" id="crumb" aria-live="polite"></div>
+
+  <header style="display:flex;flex-direction:column;gap:14px">
+    <span class="eyebrow">Tree-based ML · interactive reading notes</span>
+    <h1>From Decision Trees to Gradient Boosting — from Scratch</h1>
+    <p class="lede">Start with <b>Shannon entropy</b> through weather, <i>Guess Who?</i>, and the 12-ball balance puzzle. Watch a single tree overfit Boston Housing, see why <b>Random Forests</b> sample 63.2% of rows per bag, and finish by decomposing <b>Gradient Boosting</b> into three PyTorch + tree primitives — step by interactive step.</p>
+    <p style="font-size:14px;color:var(--muted);">Companion Jupyter notebooks, datasets, and PyTorch code live in <a href="https://github.com/igtzolas179/tree-models-from-scratch" target="_blank" rel="noopener noreferrer">igtzolas179/tree-models-from-scratch ↗</a>.</p>
+  </header>
+
+  <!-- ==================== AT A GLANCE ==================== -->
+  <section id="glance">
+    <div class="step-head"><span class="eyebrow">At a glance</span><h2>The tree-climbing progression</h2></div>
+    <p>Every model in this guide is built out of the exact same humble brick: a <b>binary decision tree</b>. What changes from Part 1 to Part 3 is <i>what each tree predicts</i> and <i>how trees are combined</i>.</p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Part</th><th>Model</th><th>Core question it solves</th><th>How trees combine</th><th>Interactive lab</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><span class="chip accent">Part 1</span></td>
+            <td><b>Decision Tree</b></td>
+            <td>Which feature split reduces uncertainty (entropy / MSE) the most?</td>
+            <td>1 tree — deep trees memorize noise (high variance)</td>
+            <td>Weather entropy, <i>Guess Who?</i>, 12-ball scale, Drug dosage, Boston cliff</td>
+          </tr>
+          <tr>
+            <td><span class="chip critic">Part 2</span></td>
+            <td><b>Random Forest</b></td>
+            <td>How do we slash a single tree's variance without increasing bias?</td>
+            <td>Many <b>independent</b> trees in parallel on 63.2% bootstrap bags, then average / vote</td>
+            <td>100-row bootstrap bag visualizer + Titanic feature importances</td>
+          </tr>
+          <tr>
+            <td><span class="chip frozen">Part 3</span></td>
+            <td><b>Gradient Boosting</b></td>
+            <td>What if each tree clusters examples with similar loss <b>gradients</b> and adds a small corrective step?</td>
+            <td>Many shallow trees in <b>sequence</b>: \(\hat{F}_m = \hat{F}_{m-1} + \eta \cdot \delta_{\text{leaf}}\)</td>
+            <td>Linked Probability ↔ Log-odds chart + 7-step Boston &amp; Titanic tables</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="key-point">
+      <span class="eyebrow">The central intuition of Part 3</span>
+      <p>People often say Gradient Boosting "fits trees to residuals." A clearer mental model — and the one implemented in <code>custom_gbm_lib.py</code> — is that each tree <b>groups rows whose predictions have a similar partial derivative \(\partial L / \partial \hat{y}_i\)</b>, then solves a 1-parameter optimization problem inside each leaf to find the single best additive step \(\delta\).</p>
+    </div>
+
+    <div class="rules">
+      <div class="rule">
+        <h3>Part 1 · Notebooks 1.1 – 1.6</h3>
+        <p>Build intuition for entropy, information gain, classification vs. regression splits, and the exact moment a single tree starts overfitting Boston Housing.</p>
+      </div>
+      <div class="rule teal">
+        <h3>Part 2 · Notebook 2.1</h3>
+        <p>See empirically why sampling \(N\) rows with replacement covers \(1 - 1/e \approx 63.2\%\) of unique rows per tree and rescues generalization on Titanic.</p>
+      </div>
+      <div class="rule purple">
+        <h3>Part 3 · Notebooks 3.1 – 3.2</h3>
+        <p>Decompose GBM regression (linear space) and classification (log-odds space) using PyTorch autograd + Adam, with every intermediate column exposed.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 1.1 ENTROPY ==================== -->
+  <section id="entropy">
+    <div class="step-head">
+      <span class="eyebrow"><b>Step 1.1</b> · notebook 1_1_decision_tree_introduction.ipynb</span>
+      <h2>Entropy: measuring how uncertain a node is</h2>
+    </div>
+    <p>Before a decision tree can ask a good question, it needs a ruler for <b>uncertainty</b>. Imagine a simple world with four weather conditions, each mapped directly to an activity: <b>sunny</b> → swimming, <b>foggy</b> → stay home, <b>rainy</b> → coffee, and <b>snowy</b> → skiing.</p>
+    <p>Shannon entropy measures the average number of yes/no bits required to identify which outcome occurred:</p>
+    <div class="math">\[ H(Y) \;=\; -\sum_{c} p_c \log_2 p_c \]</div>
+    <p>When weather occurs with probabilities \([0.50,\; 0.125,\; 0.125,\; 0.25]\), the exact entropy is:</p>
+    <div class="math">\[ H \;=\; -0.5\log_2(0.5) - 0.25\log_2(0.25) - 2 \times 0.125\log_2(0.125) \;=\; 0.5 + 0.5 + 0.75 \;=\; 1.75\text{ bits} \]</div>
+    <p>Notice what an optimal entropy tree does first: it asks <b>"Is it sunny?"</b> because <code>sunny</code> alone accounts for half the dataset and immediately drops half of all samples into a pure leaf (\(H = 0\)) in a single question.</p>
+
+    <div class="lab" id="lab-weather">
+      <div class="lab-head">
+        <span class="eyebrow">Interactive Lab 1 · Weather Entropy &amp; Greedy Tree</span>
+        <div class="pill-row">
+          <button type="button" class="pill-btn on" data-wpreset="notebook">Notebook [0.5, 0.125, 0.125, 0.25]</button>
+          <button type="button" class="pill-btn" data-wpreset="uniform">Uniform [0.25 each]</button>
+          <button type="button" class="pill-btn" data-wpreset="skewed">Dominant [0.85, 0.05, 0.05, 0.05]</button>
+          <button type="button" class="pill-btn" data-wpreset="certain">Certain [1, 0, 0, 0]</button>
+        </div>
+      </div>
+
+      <div class="slider-grid" id="weather-sliders"></div>
+
+      <div class="metric-grid">
+        <div class="metric-card"><div class="metric-val accent" id="w-entropy">1.750</div><div class="metric-lbl">Entropy H(Y) · max 2.000 bits</div></div>
+        <div class="metric-card"><div class="metric-val critic" id="w-root-split">sunny</div><div class="metric-lbl">Best root split (highest IG)</div></div>
+        <div class="metric-card"><div class="metric-val frozen" id="w-avg-depth">1.75</div><div class="metric-lbl">Expected questions to classify</div></div>
+      </div>
+
+      <div id="weather-tree-svg"></div>
+      <p class="lab-readout" id="weather-readout"></p>
+    </div>
+
+    <div class="analogy">
+      <span class="eyebrow">Intuition</span>
+      <p><b>Entropy is the minimum average number of yes/no questions</b> you must ask to identify an unknown sample. When every weather is equally likely (\(0.25\) each), \(H = 2.0\) bits. When one outcome is guaranteed (\(p = 1\)), \(H = 0\) bits — you already know the answer without asking a single question.</p>
+    </div>
+  </section>
+
+  <!-- ==================== 1.2 GUESS WHO ==================== -->
+  <section id="guess-who">
+    <div class="step-head">
+      <span class="eyebrow"><b>Step 1.2</b> · notebook 1_2_decision_tree_guess_who.ipynb</span>
+      <h2>Information gain in action: playing <i>Guess Who?</i></h2>
+    </div>
+    <p>In <i>Guess Who?</i> there are <b>24 characters</b> and <b>14 binary attributes</b> (woman, bald head, glasses, big nose, hat, beard, hair color, eye color). Starting from 24 equally likely people, the starting uncertainty is \(\log_2(24) \approx 4.585\) bits.</p>
+    <p>Every question splits the remaining candidates into a <b>No</b> branch (\(\le 0.5\)) and a <b>Yes</b> branch (\(&gt; 0.5\)). The tree picks whichever question maximizes <b>Information Gain</b>:</p>
+    <div class="math">\[ \text{IG}(S, f) \;=\; H(S) \;-\; \left(\frac{|S_{\text{no}}|}{|S|} H(S_{\text{no}}) + \frac{|S_{\text{yes}}|}{|S|} H(S_{\text{yes}})\right) \]</div>
+    <p>Because each character is a unique class, the most informative question is always the one that splits the remaining candidates <b>as close to 50 / 50 as possible</b>. At the root, <code>beard</code> has 8 Yes vs. 16 No — beating every 5 vs. 19 feature — so a depth-1 stump always opens with <code>beard</code>.</p>
+
+    <div class="lab" id="lab-guess-who">
+      <div class="lab-head">
+        <span class="eyebrow">Interactive Lab 2 · Play Guess Who? &amp; Trace tree_to_code</span>
+        <div class="pill-row">
+          <button type="button" class="primary" id="gw-auto-btn">Ask optimal question</button>
+          <button type="button" class="secondary" id="gw-random-btn">Pick random secret person</button>
+          <button type="button" class="secondary" id="gw-reset-btn">↺ Reset</button>
+        </div>
+      </div>
+
+      <div class="metric-grid">
+        <div class="metric-card"><div class="metric-val accent" id="gw-secret">Secret: Tom</div><div class="metric-lbl">Click any card to change secret</div></div>
+        <div class="metric-card"><div class="metric-val critic" id="gw-remaining">24 / 24</div><div class="metric-lbl">Candidates still alive</div></div>
+        <div class="metric-card"><div class="metric-val frozen" id="gw-entropy">4.585 bits</div><div class="metric-lbl">Current entropy log₂(remaining)</div></div>
+        <div class="metric-card"><div class="metric-val warn" id="gw-steps">0</div><div class="metric-lbl">Questions asked</div></div>
+      </div>
+
+      <p class="lab-readout" id="gw-readout"></p>
+
+      <div>
+        <div class="eyebrow" style="margin-bottom:6px">24 Characters (click a card to set as secret target)</div>
+        <div class="gw-board" id="gw-board"></div>
+      </div>
+
+      <div>
+        <div class="eyebrow" style="margin-bottom:6px">Ask a question — ranked by Information Gain (best split highlighted in teal)</div>
+        <div class="gw-questions" id="gw-questions"></div>
+      </div>
+
+      <div>
+        <div class="eyebrow" style="margin-bottom:6px">Generated Python branch (matching notebook 1_2's <code>tree_to_code</code>)</div>
+        <pre id="gw-code"></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 1.3 WEIGHING PROBLEM ==================== -->
+  <section id="weighing">
+    <div class="step-head">
+      <span class="eyebrow"><b>Step 1.3</b> · notebook 1_3_decision_tree_weighing_problem.ipynb</span>
+      <h2>Maximum information: the 12-ball balance puzzle</h2>
+    </div>
+    <p>You have <b>12 identical-looking balls</b>. Exactly <b>one</b> is defective — either slightly heavier or slightly lighter — and you have a two-pan balance scale. On your very first weighing, should you put 2, 3, 4, 5, or 6 balls on each side?</p>
+    <p>A balance scale has three possible outcomes: <code>Left_Heavier</code>, <code>Equilibrium</code>, or <code>Left_Lighter</code>. The maximum entropy a 3-way outcome can ever carry is \(\log_2(3) \approx 1.585\) bits, achieved <i>only</i> when all three outcomes are equally probable (\(\tfrac{1}{3}, \tfrac{1}{3}, \tfrac{1}{3}\)).</p>
+    <p>With \(k\) balls on each pan (out of 12 total), the defective ball is left off the scale with probability \(\frac{12 - 2k}{12}\), and falls on either pan with probability \(\frac{k}{12}\) each. Setting those equal gives \(12 - 2k = k \implies k = 4\).</p>
+
+    <div class="lab" id="lab-weighing">
+      <div class="lab-head">
+        <span class="eyebrow">Interactive Lab 3 · 12-Ball Balance Scale &amp; Entropy Peak</span>
+        <div class="pill-row">
+          <button type="button" class="pill-btn" data-k="2">2 vs 2</button>
+          <button type="button" class="pill-btn" data-k="3">3 vs 3</button>
+          <button type="button" class="pill-btn on" data-k="4">4 vs 4 (optimal)</button>
+          <button type="button" class="pill-btn" data-k="5">5 vs 5</button>
+          <button type="button" class="pill-btn" data-k="6">6 vs 6</button>
+          <button type="button" class="secondary" id="weigh-mc-btn">Run 10,000 Monte Carlo trials</button>
+        </div>
+      </div>
+
+      <div class="dual-chart">
+        <div class="chart-box">
+          <div class="chart-box-title"><span>Balance scale setup</span><span id="weigh-setup-lbl">4 left · 4 right · 4 off-scale</span></div>
+          <div id="weigh-scale-svg"></div>
+        </div>
+        <div class="chart-box">
+          <div class="chart-box-title"><span>Entropy vs. balls per side</span><span>max log₂(3) = 1.585 bits</span></div>
+          <div id="weigh-curve-svg"></div>
+        </div>
+      </div>
+
+      <div class="metric-grid" id="weigh-metrics"></div>
+      <p class="lab-readout" id="weigh-readout"></p>
+    </div>
+
+    <div class="key-point">
+      <span class="eyebrow">Why 6 vs. 6 is a trap</span>
+      <p>Intuitively, weighing all 12 balls (6 vs. 6) feels thorough — yet it completely eliminates the <code>Equilibrium</code> outcome! Turning a 3-way test into a 2-way coin flip drops its information from <b>1.585 bits</b> all the way down to <b>1.000 bit</b>.</p>
+    </div>
+  </section>
+
+  <!-- ==================== 1.4 CLASSIFICATION & REGRESSION ==================== -->
+  <section id="tree-clf-reg">
+    <div class="step-head">
+      <span class="eyebrow"><b>Step 1.4</b> · notebooks 1_4 &amp; 1_5 (Titanic &amp; Drug Dosage)</span>
+      <h2>From classification leaves to regression step functions</h2>
+    </div>
+    <p>Real datasets have continuous numbers (<code>Age</code>, <code>Fare</code>, <code>drug_dosage</code>), not just yes/no attributes. A decision tree handles them by scanning candidate split thresholds \(x_j \le t\) and choosing the split that best purifies the two child nodes.</p>
+
+    <h3>Classification on Titanic (<code>1_4_decision_tree_classification.ipynb</code>)</h3>
+    <p>After one-hot encoding <code>Sex</code> into <code>Sex_male</code> and imputing missing ages with 3-NN (<code>handle_categorical_vars.py</code> &amp; <code>handle_missing_values.py</code>), a shallow <code>DecisionTreeClassifier</code> immediately discovers the strongest survival rule: <b>women and young boys in higher passenger classes survived at dramatically higher rates</b>.</p>
+
+    <div class="lab" id="lab-titanic-tree">
+      <div class="lab-head">
+        <span class="eyebrow">Real Titanic Decision Tree (891 passengers)</span>
+        <div class="pill-row">
+          <button type="button" class="pill-btn" data-tdepth="1">max_depth = 1</button>
+          <button type="button" class="pill-btn on" data-tdepth="2">max_depth = 2 (notebook)</button>
+          <button type="button" class="pill-btn" data-tdepth="3">max_depth = 3</button>
+        </div>
+      </div>
+      <div class="metric-grid">
+        <div class="metric-card"><div class="metric-val accent" id="tit-depth-val">2</div><div class="metric-lbl">max_depth</div></div>
+        <div class="metric-card"><div class="metric-val critic" id="tit-acc-val">79.57%</div><div class="metric-lbl">Training accuracy</div></div>
+        <div class="metric-card"><div class="metric-val frozen" id="tit-leaves-val">4</div><div class="metric-lbl">Leaf regions</div></div>
+      </div>
+      <div id="titanic-tree-svg"></div>
+    </div>
+
+    <h3>Regression trees on a non-linear curve (<code>1_5_decision_tree_regression.ipynb</code>)</h3>
+    <p>For regression, entropy no longer applies — the target is continuous. Instead, each split minimizes <b>squared error (MSE)</b> inside the two child leaves, and every leaf predicts the <b>mean target value</b> of the points inside it. That means a regression tree is always a <b>piecewise-constant step function</b>.</p>
+    <p>Consider the classic non-linear drug-dosage toy dataset: low doses do nothing (0%), medium doses rise (10%), the sweet spot hits 100%, higher doses drop to 40%, and overdoses collapse back to 0%. A straight line fails completely; a regression tree carves it cleanly into plateaus.</p>
+
+    <div class="lab" id="lab-drug">
+      <div class="lab-head">
+        <span class="eyebrow">Interactive Lab 4 · Regression Tree Depth Sandbox (live CART fit)</span>
+        <div class="pill-row">
+          <button type="button" class="pill-btn" data-ddepth="1">depth 1</button>
+          <button type="button" class="pill-btn on" data-ddepth="2">depth 2 (notebook)</button>
+          <button type="button" class="pill-btn" data-ddepth="3">depth 3</button>
+          <button type="button" class="pill-btn" data-ddepth="4">depth 4</button>
+          <button type="button" class="pill-btn" data-ddepth="5">depth 5</button>
+        </div>
+      </div>
+      <div class="metric-grid">
+        <div class="metric-card"><div class="metric-val accent" id="drug-depth">2</div><div class="metric-lbl">max_depth</div></div>
+        <div class="metric-card"><div class="metric-val critic" id="drug-leaves">4</div><div class="metric-lbl">Constant plateaus (leaves)</div></div>
+        <div class="metric-card"><div class="metric-val warn" id="drug-mse">—</div><div class="metric-lbl">Mean squared error</div></div>
+      </div>
+      <div id="drug-chart-svg"></div>
+      <div id="drug-tree-svg"></div>
+      <p class="lab-readout" id="drug-readout"></p>
+    </div>
+  </section>
+
+  <!-- ==================== 1.5 BIAS VS VARIANCE ==================== -->
+  <section id="bias-variance">
+    <div class="step-head">
+      <span class="eyebrow"><b>Step 1.5</b> · notebook 1_6_decision_tree_issue.ipynb</span>
+      <h2>The core problem with single trees: high bias vs. high variance</h2>
+    </div>
+    <p>If deeper trees fit training data better, why not let a decision tree grow until every leaf has 1 sample? Let's test on the <b>506-row Boston Housing dataset</b> (404 train / 102 test, <code>random_state=3</code>).</p>
+    <p>As <code>max_depth</code> increases, a single <code>DecisionTreeRegressor</code> drives its <b>training MSE all the way to 0.0</b> — memorizing every single house in the training set — while its <b>test MSE bounces around 14–18</b>. Too shallow gives <b>high bias</b> (underfitting); too deep gives <b>high variance</b> (memorization).</p>
+    <p>Now compare a <b>100-tree Random Forest</b> on the exact same split: test MSE drops nearly in half — from <b>15.20</b> down to <b>7.64</b> — and stays remarkably steady even at depth 20.</p>
+
+    <div class="lab" id="lab-bv">
+      <div class="lab-head">
+        <span class="eyebrow">Interactive Lab 5 · Boston Housing Bias–Variance Cliff (Real Data)</span>
+        <div class="pill-row">
+          <button type="button" class="pill-btn" data-bvmode="dt">Decision Tree only</button>
+          <button type="button" class="pill-btn" data-bvmode="rf">Random Forest only</button>
+          <button type="button" class="pill-btn on" data-bvmode="both">Compare both</button>
+        </div>
+      </div>
+
+      <div class="slider-row">
+        <div class="s-head">
+          <span>Inspect <code>max_depth</code></span>
+          <span>depth = <b id="bv-depth-out">6</b></span>
+        </div>
+        <input id="bv-depth-slider" type="range" min="1" max="20" step="1" value="6">
+      </div>
+
+      <div id="bv-chart-svg"></div>
+
+      <div class="metric-grid">
+        <div class="metric-card"><div class="metric-val warn" id="bv-dt-train">—</div><div class="metric-lbl">Decision Tree · Train MSE</div></div>
+        <div class="metric-card"><div class="metric-val warn" id="bv-dt-test">—</div><div class="metric-lbl">Decision Tree · Test MSE</div></div>
+        <div class="metric-card"><div class="metric-val critic" id="bv-rf-train">—</div><div class="metric-lbl">Random Forest · Train MSE</div></div>
+        <div class="metric-card"><div class="metric-val critic" id="bv-rf-test">—</div><div class="metric-lbl">Random Forest · Test MSE</div></div>
+      </div>
+      <p class="lab-readout" id="bv-readout"></p>
+    </div>
+  </section>
+
+  <!-- ==================== 2 RANDOM FOREST ==================== -->
+  <section id="random-forest">
+    <div class="step-head">
+      <span class="eyebrow"><b>Step 2</b> · notebook 2_1_random_forest_classifier.ipynb</span>
+      <h2>Random Forests: wisdom of diverse crowds &amp; the 63.2% rule</h2>
+    </div>
+    <p class="new"><span class="tag">New vs Decision Tree</span>Instead of trusting one deep, high-variance tree, train <b>many deep trees in parallel</b> — each on its own slightly different dataset and feature view — then average their predictions (regression) or take a majority vote (classification).</p>
+    <p>Two sources of controlled randomness prevent all trees from turning into identical clones:</p>
+    <div class="rules">
+      <div class="rule teal">
+        <h3>1 · Row bagging (bootstrap sampling)</h3>
+        <p>For each tree, draw \(N\) rows <b>with replacement</b> from the \(N\)-row training set. Some rows appear 2 or 3 times; others are left out completely (out-of-bag).</p>
+      </div>
+      <div class="rule">
+        <h3>2 · Feature subsampling (<code>max_features='sqrt'</code>)</h3>
+        <p>At every split, only consider a random subset of \(\sqrt{p}\) features. Even if one dominant feature exists (like <code>Sex_male</code> on Titanic), other trees are forced to discover complementary patterns.</p>
+      </div>
+    </div>
+
+    <h3>Why every tree sees ≈ 63.2% of the rows</h3>
+    <p>In a dataset of \(N\) rows, the probability that any specific row is <b>never</b> picked in \(N\) draws with replacement is \((1 - \tfrac{1}{N})^N \xrightarrow{N\to\infty} e^{-1} \approx 0.3679\). Therefore, the expected fraction of unique rows included in each tree's bag is:</p>
+    <div class="math">\[ P(\text{row picked at least once}) \;=\; 1 - \left(1 - \frac{1}{N}\right)^N \;\xrightarrow{N\to\infty}\; 1 - \frac{1}{e} \;\approx\; 0.6321 \]</div>
+
+    <div class="lab" id="lab-bootstrap">
+      <div class="lab-head">
+        <span class="eyebrow">Interactive Lab 6 · Bootstrap Bag Visualizer (N = 100 rows)</span>
+        <div class="pill-row">
+          <button type="button" class="primary" id="bag-draw-btn">Draw 1 bootstrap bag</button>
+          <button type="button" class="secondary" id="bag-500-btn">Run 500 bags</button>
+          <button type="button" class="secondary" id="bag-reset-btn">↺ Reset</button>
+        </div>
+      </div>
+
+      <div class="bag-grid" id="bag-grid" aria-label="100 dataset rows colored by bootstrap draw count"></div>
+
+      <div class="pill-row" style="font-family:var(--font-mono);font-size:11.5px;color:var(--muted)">
+        <span class="chip" style="border:1px dashed var(--line)">0× out-of-bag</span>
+        <span class="chip critic">1× in bag</span>
+        <span class="chip accent">2× duplicated</span>
+        <span class="chip frozen">3×+ heavily sampled</span>
+      </div>
+
+      <div class="metric-grid">
+        <div class="metric-card"><div class="metric-val critic" id="bag-unique">—</div><div class="metric-lbl">Unique rows in this bag</div></div>
+        <div class="metric-card"><div class="metric-val warn" id="bag-oob">—</div><div class="metric-lbl">Out-of-bag rows (0×)</div></div>
+        <div class="metric-card"><div class="metric-val accent" id="bag-avg">—</div><div class="metric-lbl">Running mean across bags</div></div>
+        <div class="metric-card"><div class="metric-val frozen">63.21%</div><div class="metric-lbl">Theoretical 1 − 1/e</div></div>
+      </div>
+      <p class="lab-readout" id="bag-readout"></p>
+    </div>
+
+    <h3>On Titanic (<code>RandomForestClassifier(n_estimators=100)</code>)</h3>
+    <p>Trained on 712 passengers and evaluated on 179 held-out passengers, the 100-tree forest hits <b>78.21% test accuracy</b> (98.31% train). Here is how the forest ranked the six features by average impurity reduction:</p>
+    <div class="lab" id="lab-rf-imp">
+      <div id="rf-imp-svg"></div>
+    </div>
+  </section>
+
+  <!-- ==================== 3.1 GBM REGRESSION ==================== -->
+  <section id="gbm-regression">
+    <div class="step-head">
+      <span class="eyebrow"><b>Step 3.1</b> · notebook 3_1_gradient_boosting_regression.ipynb</span>
+      <h2>Gradient Boosting Regression: the 7-step loop from scratch</h2>
+    </div>
+    <p class="new"><span class="tag">New vs Random Forest</span>Random Forests average <b>independent</b> deep trees to reduce variance. Gradient Boosting builds <b>shallow trees sequentially</b>, where every new tree fixes the mistakes left behind by all previous trees combined.</p>
+
+    <h3>Starting point: predicting a single number</h3>
+    <p>Suppose someone hands you the 506 Boston house prices and asks: <i>"Before looking at any features, what single constant \(c\) would you predict for every house?"</i> Your intuition says the <b>mean</b> (`22.5328`). More generally, that constant is the solution to an optimization problem — minimizing squared error across all rows:</p>
+    <div class="math">\[ c^* \;=\; \arg\min_{c}\; \frac{1}{N}\sum_{i=1}^N (y_i - c)^2 \;=\; \bar{y} \;=\; 22.5328 \]</div>
+    <p>In notebook `3_1`, three seemingly different tools — manual PyTorch <code>autograd</code>, PyTorch <code>Adam</code>, and an intercept-only <code>LinearRegression(fit_intercept=False)</code> — all converge to the exact same <code>22.5328</code>. Seeing initialization as <b>loss minimization</b> is the key to understanding every step that follows.</p>
+
+    <div class="algo">
+      <span class="algo-title">Algorithm · Gradient Boosting Regression (Steps 1–7)</span>
+      <span class="loop">initialise \(\hat{y}^{(0)}_i = \arg\min_c \sum_i L(y_i, c)\); for tree \(m = 1, \dots, M\):</span>
+      <ol>
+        <li><b>Ask for initial prediction</b> (Step 1 → Step 2): set every row to the loss-minimizing constant \(\hat{y}^{(0)} = 22.5328\).</li>
+        <li><b>Per-row gradients</b> (Step 3): treat each row's current prediction \(\hat{y}_i\) as a scalar parameter of \(L(y_i, \hat{y}_i) = (y_i - \hat{y}_i)^2\) and compute its partial derivative \(g_i = \partial L / \partial \hat{y}_i = 2(\hat{y}_i - y_i)\) via PyTorch autograd.</li>
+        <li><b>Cluster by gradient</b> (Step 4 → Step 5): fit a shallow <code>DecisionTreeRegressor(max_depth=2)</code> whose <b>target values are the gradients \(g_i\)</b>. Rows whose predictions have a similar effect on the loss land in the same leaf (<code>Cluster ID = Leaf Node ID</code>).</li>
+        <li><b>Optimize one scalar delta per leaf</b> (Step 6): inside each leaf cluster \(k\), run PyTorch Adam to find the single best additive margin \(\delta_k\) minimizing \(\sum_{i \in k} \big(y_i - (\hat{y}_i + \delta_k)\big)^2\).</li>
+        <li><b>Take a small learning-rate step</b> (Step 7): update every row in cluster \(k\) via \(\hat{y}^{(m)}_i = \hat{y}^{(m-1)}_i + \eta \cdot \delta_k\) (with \(\eta = 0.1\)), then repeat for the next tree.</li>
+      </ol>
+    </div>
+
+    <div class="lab" id="lab-gbm-reg">
+      <div class="lab-head">
+        <span class="eyebrow">Interactive Lab 7 · 7-Step GBM Regression Table (Real Boston Housing Trace)</span>
+        <div class="pill-row" id="reg-tree-pills"></div>
+      </div>
+
+      <div class="step-bar" id="reg-step-bar"></div>
+      <div class="step-note" id="reg-step-note"></div>
+
+      <div class="metric-grid" id="reg-metrics"></div>
+
+      <div class="gbm-table-wrap">
+        <table class="gbm-table" id="reg-table"></table>
+      </div>
+      <p style="font-size:12.5px;color:var(--muted);font-family:var(--font-mono)">Tip: click any row to inspect its Step 3 per-row gradient parabola and its leaf's Step 6 MSE minimization curve below.</p>
+
+      <div class="dual-chart">
+        <div class="chart-box">
+          <div class="chart-box-title"><span>Step 3 Breakdown · Per-Row Loss &amp; Gradient</span><span id="reg-s3-title">Row 0</span></div>
+          <div id="reg-s3-svg"></div>
+          <p class="lab-readout" id="reg-s3-text" style="font-size:13px"></p>
+        </div>
+        <div class="chart-box">
+          <div class="chart-box-title"><span>Step 6 Breakdown · Leaf Cluster Delta Optimization</span><span id="reg-s6-title">Cluster 0</span></div>
+          <div id="reg-s6-svg"></div>
+          <p class="lab-readout" id="reg-s6-text" style="font-size:13px"></p>
+        </div>
+      </div>
+
+      <div class="chart-box">
+        <div class="chart-box-title"><span>Step 7 Preview · Learning Rate η &amp; MSE Across Trees 0 → 5</span><span id="reg-lr-lbl">η = 0.10</span></div>
+        <div class="slider-row">
+          <input id="reg-lr-slider" type="range" min="0.05" max="1.00" step="0.05" value="0.10">
+        </div>
+        <p class="lab-readout" id="reg-s7-text" style="font-size:13.5px"></p>
+      </div>
+    </div>
+
+    <div class="analogy">
+      <span class="eyebrow">Why "gradients" beats "residuals"</span>
+      <p>For squared error, the gradient \(2(\hat{y}_i - y_i)\) happens to be proportional to the residual. Calling them <b>gradients</b> reveals why the algorithm generalizes effortlessly to <i>any</i> differentiable loss: the decision tree is simply clustering rows whose loss responds in the same direction to nudging their prediction.</p>
+    </div>
+  </section>
+
+  <!-- ==================== 3.2 GBM CLASSIFICATION ==================== -->
+  <section id="gbm-classification">
+    <div class="step-head">
+      <span class="eyebrow"><b>Step 3.2</b> · notebook 3_2_gradient_boosting_classification.ipynb</span>
+      <h2>Gradient Boosting Classification: playing the log-odds game</h2>
+    </div>
+    <p class="new"><span class="tag">New vs Regression</span>We want output <b>probabilities</b> in \((0, 1)\), yet trees add <b>linear steps</b> \(+\eta \cdot \delta\) that could easily overshoot 0 or 1. The solution — straight from Generalized Linear Models — is to do all additive boosting in unconstrained <b>log-odds space</b> \((-\infty, +\infty)\) and visit probability space via the sigmoid <i>only</i> to evaluate binary cross-entropy loss.</p>
+
+    <div class="grad">
+      <span class="grad-title">The game played all along</span>
+      <div class="grad-row">
+        <span class="loss">To log-odds</span><span>\(z = \log\!\left(\dfrac{p}{1 - p}\right)\) — unconstrained linear space where trees add \(\eta \cdot \delta_{\text{leaf}}\)</span>
+        <span class="sep"></span>
+        <span class="loss">To probability</span><span>\(p = \sigma(z) = \dfrac{1}{1 + e^{-z}}\) — visited to calculate binary cross-entropy loss and final predictions</span>
+      </div>
+    </div>
+
+    <div class="lab" id="lab-logodds">
+      <div class="lab-head">
+        <span class="eyebrow">Interactive Lab 8 · Linked Probability ↔ Log-Odds Explorer (recreating Altair dual chart)</span>
+        <div class="pill-row">
+          <button type="button" class="secondary" id="lo-step-minus">−1.0 log-odds</button>
+          <button type="button" class="primary" id="lo-step-plus">+1.0 log-odds</button>
+          <button type="button" class="secondary" id="lo-init-btn">Titanic init (−0.636)</button>
+        </div>
+      </div>
+
+      <div class="slider-row">
+        <div class="s-head">
+          <span>Hover either chart or drag log-odds \(z\)</span>
+          <span>\(z =\) <b id="lo-z-out">-0.64</b> &nbsp;↔&nbsp; \(p = \sigma(z) =\) <b id="lo-p-out">0.346</b></span>
+        </div>
+        <input id="lo-z-slider" type="range" min="-8" max="8" step="0.05" value="-0.636">
+      </div>
+
+      <div class="dual-chart">
+        <div class="chart-box">
+          <div class="chart-box-title"><span>Probability space · \(p = \sigma(z)\)</span><span>bounded in (0, 1)</span></div>
+          <div id="lo-prob-svg"></div>
+        </div>
+        <div class="chart-box">
+          <div class="chart-box-title"><span>Log-odds space · \(z = \text{logit}(p)\)</span><span>linear additive steps</span></div>
+          <div id="lo-logodds-svg"></div>
+        </div>
+      </div>
+      <p class="lab-readout" id="lo-readout"></p>
+    </div>
+
+    <h3>Starting point on Titanic (156 preprocessed passengers)</h3>
+    <p>Minimizing binary cross-entropy over a single constant log-odds \(z_0\) — whether via PyTorch <code>Adam</code> or intercept-only <code>LogisticRegression</code> — yields \(z_0 = -0.6360\), whose sigmoid is \(\sigma(-0.6360) = 0.3462\): <b>the exact survival ratio</b> \(\frac{54}{156}\) in the dataset.</p>
+
+    <div class="lab" id="lab-gbm-clf">
+      <div class="lab-head">
+        <span class="eyebrow">Interactive Lab 9 · 7-Step GBM Classification Table (Real Titanic Trace)</span>
+        <div class="pill-row" id="clf-tree-pills"></div>
+      </div>
+
+      <div class="step-bar" id="clf-step-bar"></div>
+      <div class="step-note" id="clf-step-note"></div>
+
+      <div class="metric-grid" id="clf-metrics"></div>
+
+      <div class="gbm-table-wrap">
+        <table class="gbm-table" id="clf-table"></table>
+      </div>
+      <p style="font-size:12.5px;color:var(--muted);font-family:var(--font-mono)">Tip: click any row to inspect its Step 3 binary cross-entropy gradient \(\sigma(z_i) - y_i\) and its leaf's Step 6 log-odds delta optimization curve below.</p>
+
+      <div class="dual-chart">
+        <div class="chart-box">
+          <div class="chart-box-title"><span>Step 3 Breakdown · Per-Row BCE &amp; Gradient</span><span id="clf-s3-title">Row 0</span></div>
+          <div id="clf-s3-svg"></div>
+          <p class="lab-readout" id="clf-s3-text" style="font-size:13px"></p>
+        </div>
+        <div class="chart-box">
+          <div class="chart-box-title"><span>Step 6 Breakdown · Leaf Cluster BCE vs. Log-Odds δ</span><span id="clf-s6-title">Cluster 0</span></div>
+          <div id="clf-s6-svg"></div>
+          <p class="lab-readout" id="clf-s6-text" style="font-size:13px"></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 3.3 INSIDE CUSTOM_GBM_LIB.PY ==================== -->
+  <section id="custom-gbm-code">
+    <div class="step-head">
+      <span class="eyebrow"><b>Step 3.3</b> · custom_gbm_lib.py</span>
+      <h2>Inside the from-scratch PyTorch implementation</h2>
+    </div>
+    <p>Everything in Steps 3.1 and 3.2 is powered by one compact file: <code>custom_gbm_lib.py</code>. Notice how regression and classification share <b>the exact same boosting loop</b> — only the two loss methods change.</p>
+    <p class="map-hint">Hover or click any colored band below (or any highlighted lines in the code) to link the algorithm step to the exact PyTorch &amp; scikit-learn lines.</p>
+
+    <ul class="map" id="gbm-code-map">
+      <li class="band-0" data-band="0"><a class="lref" href="https://github.com/igtzolas179/tree-models-from-scratch/blob/main/custom_gbm_lib.py#L41-L74" target="_blank" rel="noopener noreferrer">L41–74</a><span><b>Step 1 &amp; Step 6 · <code>LossFunctionMinimizer</code></b> — holds a single trainable scalar <code>current_leaf_value</code> added to <code>previous_predictions</code>, minimizing MSE (regressor) or <code>binary_cross_entropy_with_logits</code> (classifier).</span></li>
+      <li class="band-1" data-band="1"><a class="lref" href="https://github.com/igtzolas179/tree-models-from-scratch/blob/main/custom_gbm_lib.py#L92-L122" target="_blank" rel="noopener noreferrer">L92–122</a><span><b>Step 3 · <code>ResidualsCalculator</code></b> — wraps the vector of current predictions as an <code>nn.Parameter</code> and sums the loss across rows so <code>loss.backward()</code> yields each row's exact partial derivative \(\partial L / \partial \hat{y}_i\).</span></li>
+      <li class="band-2" data-band="2"><a class="lref" href="https://github.com/igtzolas179/tree-models-from-scratch/blob/main/custom_gbm_lib.py#L126-L131" target="_blank" rel="noopener noreferrer">L126–131</a><span><b>Step 4 · <code>fit_regression_tree_classifier_to_residuals</code></b> — fits a shallow <code>DecisionTreeRegressor</code> to the gradients solely to partition rows into leaves via <code>tree_regressor.apply(X_data)</code>.</span></li>
+      <li class="band-3" data-band="3"><a class="lref" href="https://github.com/igtzolas179/tree-models-from-scratch/blob/main/custom_gbm_lib.py#L190-L200" target="_blank" rel="noopener noreferrer">L190–200</a><span><b>Initialization · <code>fit()</code></b> — solves for <code>initial_prediction</code> starting from zeros (giving the target mean for regression or \(\text{logit}(\bar{y})\) for classification) without mutating the caller's <code>X</code>.</span></li>
+      <li class="band-4" data-band="4"><a class="lref" href="https://github.com/igtzolas179/tree-models-from-scratch/blob/main/custom_gbm_lib.py#L201-L242" target="_blank" rel="noopener noreferrer">L201–242</a><span><b>Boosting loop · Steps 3 → 7</b> — computes gradients, buckets rows into leaf clusters, runs Adam per cluster to find <code>prediction_for_leaf</code>, and updates predictions by <code>lr * prediction_for_leaf</code> while logging every intermediate column.</span></li>
+      <li class="band-5" data-band="5"><a class="lref" href="https://github.com/igtzolas179/tree-models-from-scratch/blob/main/custom_gbm_lib.py#L244-L257" target="_blank" rel="noopener noreferrer">L244–257</a><span><b>Inference · <code>predict()</code></b> — starts at <code>initial_prediction</code>, sums \(\eta \cdot \delta_{\text{leaf}}\) across all trees in linear/log-odds space, and applies sigmoid at the very end for classification.</span></li>
+    </ul>
+
+    <div class="src" id="gbm-code-src">
+      <div class="src-head">
+        <span>custom_gbm_lib.py · full implementation</span>
+        <a href="https://github.com/igtzolas179/tree-models-from-scratch/blob/main/custom_gbm_lib.py" target="_blank" rel="noopener noreferrer">view on GitHub ↗</a>
+      </div>
+      <div class="src-body" id="gbm-code-body"></div>
+    </div>
+  </section>
+
+  <!-- ==================== SUMMARY ==================== -->
+  <section id="summary">
+    <div class="step-head"><span class="eyebrow">Summary</span><h2>The whole family on one screen</h2></div>
+    <p>Zooming back out, climbing from a single decision tree to Gradient Boosting is really a three-step story about <b>splitting uncertainty</b>, <b>averaging variance away</b>, and <b>descending loss gradients in function space</b>.</p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Property</th><th>Decision Tree</th><th>Random Forest</th><th>Gradient Boosting</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><b>How trees are built</b></td><td>1 tree</td><td>Many trees in <b>parallel</b></td><td>Many trees in <b>sequence</b></td></tr>
+          <tr><td><b>Typical tree depth</b></td><td>Tuned (shallow = bias, deep = variance)</td><td>Deep, unpruned trees</td><td>Shallow weak learners (depth 2–5)</td></tr>
+          <tr><td><b>What each tree fits</b></td><td>Raw target \(y\)</td><td>Raw target \(y\) on a 63.2% bootstrap bag</td><td>Per-row loss gradients \(\partial L / \partial \hat{y}_i\)</td></tr>
+          <tr><td><b>Primary error attacked</b></td><td>Baseline non-linear splits</td><td><b>Variance</b> (averaging diverse trees)</td><td><b>Bias</b> (sequentially correcting errors)</td></tr>
+          <tr><td><b>Leaf output</b></td><td>Class proportions or leaf mean</td><td>Averaged across all trees</td><td>Loss-minimizing scalar delta \(\delta_k\) scaled by \(\eta\)</td></tr>
+          <tr><td><b>Classification space</b></td><td>Direct probabilities</td><td>Averaged probabilities / votes</td><td>Additive steps in <b>log-odds</b>, sigmoid for loss &amp; output</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>Run the companion Jupyter notebooks</h3>
+    <p>Every dataset, plot, and PyTorch optimizer loop in this guide comes straight from <a href="https://github.com/igtzolas179/tree-models-from-scratch" target="_blank" rel="noopener noreferrer">igtzolas179/tree-models-from-scratch ↗</a>:</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Notebook</th><th>Focus</th><th>Link</th></tr></thead>
+        <tbody>
+          <tr><td><code>1_1_decision_tree_introduction.ipynb</code></td><td>Weather entropy &amp; greedy root split</td><td><a href="https://github.com/igtzolas179/tree-models-from-scratch/blob/main/1_1_decision_tree_introduction.ipynb" target="_blank" rel="noopener noreferrer">View ↗</a></td></tr>
+          <tr><td><code>1_2_decision_tree_guess_who.ipynb</code></td><td><i>Guess Who?</i> information gain &amp; <code>tree_to_code</code></td><td><a href="https://github.com/igtzolas179/tree-models-from-scratch/blob/main/1_2_decision_tree_guess_who.ipynb" target="_blank" rel="noopener noreferrer">View ↗</a></td></tr>
+          <tr><td><code>1_3_decision_tree_weighing_problem.ipynb</code></td><td>12-ball weighing simulation &amp; \(\log_2 3\) peak</td><td><a href="https://github.com/igtzolas179/tree-models-from-scratch/blob/main/1_3_decision_tree_weighing_problem.ipynb" target="_blank" rel="noopener noreferrer">View ↗</a></td></tr>
+          <tr><td><code>1_4_decision_tree_classification.ipynb</code></td><td>Titanic preprocessing &amp; classification tree</td><td><a href="https://github.com/igtzolas179/tree-models-from-scratch/blob/main/1_4_decision_tree_classification.ipynb" target="_blank" rel="noopener noreferrer">View ↗</a></td></tr>
+          <tr><td><code>1_5_decision_tree_regression.ipynb</code></td><td>Non-linear drug dosage regression tree</td><td><a href="https://github.com/igtzolas179/tree-models-from-scratch/blob/main/1_5_decision_tree_regression.ipynb" target="_blank" rel="noopener noreferrer">View ↗</a></td></tr>
+          <tr><td><code>1_6_decision_tree_issue.ipynb</code></td><td>Boston Housing bias–variance cliff</td><td><a href="https://github.com/igtzolas179/tree-models-from-scratch/blob/main/1_6_decision_tree_issue.ipynb" target="_blank" rel="noopener noreferrer">View ↗</a></td></tr>
+          <tr><td><code>2_1_random_forest_classifier.ipynb</code></td><td>63.2% bootstrap proof &amp; Titanic Random Forest</td><td><a href="https://github.com/igtzolas179/tree-models-from-scratch/blob/main/2_1_random_forest_classifier.ipynb" target="_blank" rel="noopener noreferrer">View ↗</a></td></tr>
+          <tr><td><code>3_1_gradient_boosting_regression.ipynb</code></td><td>7-step PyTorch GBM regression on Boston Housing</td><td><a href="https://github.com/igtzolas179/tree-models-from-scratch/blob/main/3_1_gradient_boosting_regression.ipynb" target="_blank" rel="noopener noreferrer">View ↗</a></td></tr>
+          <tr><td><code>3_2_gradient_boosting_classification.ipynb</code></td><td>Log-odds &amp; 7-step PyTorch GBM classification on Titanic</td><td><a href="https://github.com/igtzolas179/tree-models-from-scratch/blob/main/3_2_gradient_boosting_classification.ipynb" target="_blank" rel="noopener noreferrer">View ↗</a></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <nav class="pager" id="pager" aria-label="Previous and next page"></nav>
+</main>
+</div>
+
+<button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle light and dark theme">Theme</button>
+<button class="to-top" type="button" aria-label="Back to top" onclick="window.scrollTo({top:0,behavior:'smooth'})">↑ Top</button>
+
+<script src="./data.js"></script>
+<script src="./labs.js"></script>
+</body>
+</html>

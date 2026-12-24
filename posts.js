@@ -14,6 +14,20 @@ window.SITE_CONFIG = {
 
 window.POSTS = [
   {
+    title: "Tree Models from Scratch: Decision Trees, Random Forests & Gradient Boosting",
+    section: "Tutorials",
+    featured: true,
+    date: "2026-12-24",
+    format: "Interactive · 11 pages + 9 labs",
+    readTime: "35 min",
+    url: "./tutorials/tree-models-from-scratch/index.html",
+    summary: "An intuition-first progression from Shannon entropy (weather, Guess Who?, and the 12-ball balance puzzle) through the Boston Housing bias–variance cliff and the 63.2% Random Forest bootstrap rule to a from-scratch PyTorch Gradient Boosting implementation — complete with linked Probability ↔ Log-odds charts, interactive 7-step boosting tables, and line-linked code.",
+    tags: ["Decision Trees", "Random Forest", "Gradient Boosting", "PyTorch", "ML"],
+    extras: [
+      { label: "Notebooks & PyTorch repo", url: "https://github.com/igtzolas179/tree-models-from-scratch", external: true }
+    ]
+  },
+  {
     title: "Trails to Places: DDPM, Score-Based Diffusion & Flow Matching",
     section: "Tutorials",
     featured: true,
