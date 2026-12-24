@@ -393,9 +393,9 @@
     <p class="new"><span class="tag">New vs Random Forest</span>Random Forests average <b>independent</b> deep trees to reduce variance. Gradient Boosting builds <b>shallow trees sequentially</b>, where every new tree fixes the mistakes left behind by all previous trees combined.</p>
 
     <h3>Starting point: predicting a single number</h3>
-    <p>Suppose someone hands you the 506 Boston house prices and asks: <i>"Before looking at any features, what single constant \(c\) would you predict for every house?"</i> Your intuition says the <b>mean</b> (`22.5328`). More generally, that constant is the solution to an optimization problem — minimizing squared error across all rows:</p>
+    <p>Suppose someone hands you the 506 Boston house prices and asks: <i>"Before looking at any features, what single constant \(c\) would you predict for every house?"</i> Your intuition says the <b>mean</b> (<code>22.5328</code>). More generally, that constant is the solution to an optimization problem — minimizing squared error across all rows:</p>
     <div class="math">\[ c^* \;=\; \arg\min_{c}\; \frac{1}{N}\sum_{i=1}^N (y_i - c)^2 \;=\; \bar{y} \;=\; 22.5328 \]</div>
-    <p>In notebook `3_1`, three seemingly different tools — manual PyTorch <code>autograd</code>, PyTorch <code>Adam</code>, and an intercept-only <code>LinearRegression(fit_intercept=False)</code> — all converge to the exact same <code>22.5328</code>. Seeing initialization as <b>loss minimization</b> is the key to understanding every step that follows.</p>
+    <p>In notebook <code>3_1</code>, three seemingly different tools — manual PyTorch <code>autograd</code>, PyTorch <code>Adam</code>, and an intercept-only <code>LinearRegression(fit_intercept=False)</code> — all converge to the exact same <code>22.5328</code>. Seeing initialization as <b>loss minimization</b> is the key to understanding every step that follows.</p>
 
     <div class="algo">
       <span class="algo-title">Algorithm · Gradient Boosting Regression (Steps 1–7)</span>

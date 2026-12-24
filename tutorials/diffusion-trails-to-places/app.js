@@ -1049,7 +1049,9 @@ function initBlurExplorer() {
 
 /* ==================== BOOT ==================== */
 async function initBackend() {
-  const forceClient = new URLSearchParams(location.search).get('client') === '1';
+  const params = new URLSearchParams(location.search);
+  const isStaticHost = location.hostname.endsWith('github.io') || location.protocol === 'file:';
+  const forceClient = params.get('client') === '1' || (isStaticHost && params.get('server') !== '1');
   const badge = $('runtime-badge');
   if (!forceClient) {
     try {

@@ -27,17 +27,23 @@ A zero-build, pure HTML/CSS/JS blog and interactive tutorial site — styled wit
     │   ├── client_engine.js                # Zero-backend Float16 browser inference engine (6 neural models)
     │   ├── assets/                         # Exported Float16 checkpoints + city/coastal GeoJSON metadata
     │   └── vendor/katex/                   # Bundled offline KaTeX math typesetting
-    └── rl-fundamentals/
-        ├── index.html                      # Interactive Deep RL Fundamentals (DP → PPO & DQN → SAC)
-        ├── dqn.py / double_dqn.py          # Standalone DQN / Double DQN examples
-        └── minimalRL/                      # Sample PyTorch code adapted from seungeunrho/minimalRL (MIT)
+    ├── rl-fundamentals/
+    │   ├── index.html                      # Interactive Deep RL Fundamentals (DP → PPO & DQN → SAC)
+    │   ├── dqn.py / double_dqn.py          # Standalone DQN / Double DQN examples
+    │   └── minimalRL/                      # Sample PyTorch code adapted from seungeunrho/minimalRL (MIT)
+    └── tree-models-from-scratch/
+        ├── index.html                      # Interactive Tree Models tutorial (11 pages + 9 live labs)
+        ├── data.js / labs.js               # Precomputed Boston & Weather datasets + interactive lab logic
+        └── src/custom_gbm_lib.py           # From-scratch PyTorch autograd Gradient Boosting implementation
 ```
 
 ---
 
-## Credits & Attribution
+## Companion Repositories & Attribution
 
-- The PyTorch sample implementations used in **Deep RL Fundamentals** (`tutorials/rl-fundamentals/minimalRL/`) are sourced and adapted from [seungeunrho/minimalRL](https://github.com/seungeunrho/minimalRL) under the [MIT License](tutorials/rl-fundamentals/minimalRL/LICENSE).
+- **Tree Models from Scratch:** notebooks and PyTorch source at [igtzolas179/tree-models-from-scratch](https://github.com/igtzolas179/tree-models-from-scratch).
+- **Trails to Places (Diffusion & Flow Matching):** training notebooks and PyTorch checkpoints at [igtzolas179/diffusion-trails-to-places](https://github.com/igtzolas179/diffusion-trails-to-places).
+- **Deep RL Fundamentals:** PyTorch sample implementations (`tutorials/rl-fundamentals/minimalRL/`) are sourced and adapted from [seungeunrho/minimalRL](https://github.com/seungeunrho/minimalRL) under the [MIT License](tutorials/rl-fundamentals/minimalRL/LICENSE).
 
 ---
 
@@ -67,8 +73,11 @@ python3 tutorials/cuda-on-t4/src/vector_add_cpu.py --size 1000000 --threads 256
 
 ---
 
-## Deploying on GitHub Pages
+## Live Site
 
-- **Recommended for a personal multi-post blog:** push this folder to a repo named `<your-username>.github.io` so your blog lives cleanly at `https://<your-username>.github.io/` and the CUDA tutorial lives at `https://<your-username>.github.io/tutorials/cuda-on-t4/`.
-- Replace `<your-username>` and `<your-repo>` in `posts.js` and `tutorials/cuda-on-t4/colab_t4_lab.ipynb` before pushing.
-- In GitHub: **Settings → Pages → Build and deployment → Deploy from a branch (`main` / `/ (root)`)**.
+Hosted via GitHub Pages from `main` (`/ (root)`) at **[https://igtzolas179.github.io/](https://igtzolas179.github.io/)**:
+
+- [Tree Models from Scratch](https://igtzolas179.github.io/tutorials/tree-models-from-scratch/)
+- [Trails to Places: DDPM, Score-Based Diffusion & Flow Matching](https://igtzolas179.github.io/tutorials/diffusion-trails-to-places/)
+- [Deep RL Fundamentals](https://igtzolas179.github.io/tutorials/rl-fundamentals/)
+- [CUDA on a Tesla T4](https://igtzolas179.github.io/tutorials/cuda-on-t4/)

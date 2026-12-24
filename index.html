@@ -60,6 +60,7 @@
 <script>
 const cfg = window.SITE_CONFIG || {};
 const allPosts = (window.POSTS || []).slice().sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+const hasPosts = allPosts.some((p) => p.section === "Posts");
 
 document.title = cfg.title || document.title;
 document.getElementById("site-title").textContent = cfg.title || "Notes & Tutorials";
@@ -68,12 +69,14 @@ document.getElementById("site-headline").textContent = cfg.headline || "";
 document.getElementById("site-intro").textContent = cfg.intro || "";
 document.getElementById("site-about").textContent = cfg.about || "";
 if (cfg.githubUrl) document.getElementById("github-link").href = cfg.githubUrl;
+const postsNavLink = document.querySelector('.nav-links a[href="#posts"]');
+if (postsNavLink) postsNavLink.hidden = !hasPosts;
 
 let activeFilter = "All";
 
 function renderFilters() {
   const tags = Array.from(new Set(allPosts.flatMap((p) => p.tags || [])));
-  const items = ["All", "Tutorials", "Posts", ...tags];
+  const items = hasPosts ? ["All", "Tutorials", "Posts", ...tags] : ["All", "Tutorials", ...tags];
   document.getElementById("filters").innerHTML = items.map((label) =>
     `<button type="button" class="${activeFilter === label ? "on" : ""}" data-filter="${label}">${label}</button>`
   ).join("");
@@ -115,7 +118,7 @@ function renderLists() {
   const posts = allPosts.filter((p) => p.section === "Posts" && matches(p));
 
   const showTutorials = activeFilter !== "Posts";
-  const showPosts = activeFilter !== "Tutorials";
+  const showPosts = hasPosts && activeFilter !== "Tutorials";
   document.getElementById("tutorials").hidden = !showTutorials;
   document.getElementById("posts").hidden = !showPosts;
 
