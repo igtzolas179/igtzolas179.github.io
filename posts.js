@@ -14,23 +14,11 @@ window.SITE_CONFIG = {
 
 window.POSTS = [
   {
-    title: "Tree Models from Scratch: Decision Trees, Random Forests & Gradient Boosting",
-    section: "Tutorials",
-    featured: true,
-    date: "2026-12-24",
-    format: "Interactive · 11 pages + 9 labs",
-    readTime: "35 min",
-    url: "./tutorials/tree-models-from-scratch/index.html",
-    summary: "An intuition-first progression from Shannon entropy (weather, Guess Who?, and the 12-ball balance puzzle) through the Boston Housing bias–variance cliff and the 63.2% Random Forest bootstrap rule to a from-scratch PyTorch Gradient Boosting implementation — complete with linked Probability ↔ Log-odds charts, interactive 7-step boosting tables, and line-linked code.",
-    tags: ["Decision Trees", "Random Forest", "Gradient Boosting", "PyTorch", "ML"],
-    extras: [
-      { label: "Notebooks & PyTorch repo", url: "https://github.com/igtzolas179/tree-models-from-scratch", external: true }
-    ]
-  },
-  {
     title: "Trails to Places: DDPM, Score-Based Diffusion & Flow Matching",
     section: "Tutorials",
     featured: true,
+    visual: "diffusion",
+    accent: "teal",
     date: "2026-12-24",
     format: "Interactive · 6 in-browser models + 3D Earth & 2D Map",
     readTime: "30 min",
@@ -42,9 +30,44 @@ window.POSTS = [
     ]
   },
   {
+    title: "How CUDA Runs on a GPU (Tesla T4)",
+    section: "Tutorials", // "Tutorials" or "Posts"
+    featured: true,
+    visual: "cuda",
+    accent: "emerald",
+    date: "2026-12-22",
+    format: "Interactive · 5 parts + 40-SM simulator",
+    readTime: "20 min",
+    url: "./tutorials/cuda-on-t4/index.html",
+    summary: "One district, forty schools, four teachers per school. Zoom from CPU memory to a single warp lane, run a live 40-SM 4-resource placement simulator, break __syncthreads() in tiled matrix multiplication, and explore 1D vs. 2D name tags, coalescing, and warp divergence.",
+    tags: ["CUDA", "GPU", "Tesla T4", "Systems"],
+    extras: [
+      { label: "Colab T4 lab", url: "https://colab.research.google.com/github/igtzolas179/igtzolas179.github.io/blob/main/tutorials/cuda-on-t4/colab_t4_lab.ipynb", external: true },
+      { label: "Source (.cu)", url: "./tutorials/cuda-on-t4/src/vector_add.cu" }
+    ]
+  },
+  {
+    title: "Tree Models from Scratch: Decision Trees, Random Forests & Gradient Boosting",
+    section: "Tutorials",
+    featured: true,
+    visual: "trees",
+    accent: "purple",
+    date: "2026-12-24",
+    format: "Interactive · 11 pages + 9 labs",
+    readTime: "35 min",
+    url: "./tutorials/tree-models-from-scratch/index.html",
+    summary: "An intuition-first progression from Shannon entropy (weather, Guess Who?, and the 12-ball balance puzzle) through the Boston Housing bias–variance cliff and the 63.2% Random Forest bootstrap rule to a from-scratch PyTorch Gradient Boosting implementation — complete with linked Probability ↔ Log-odds charts, interactive 7-step boosting tables, and line-linked code.",
+    tags: ["Decision Trees", "Random Forest", "Gradient Boosting", "PyTorch", "ML"],
+    extras: [
+      { label: "Notebooks & PyTorch repo", url: "https://github.com/igtzolas179/tree-models-from-scratch", external: true }
+    ]
+  },
+  {
     title: "Deep RL Fundamentals: Dynamic Programming to PPO & DQN to SAC",
     section: "Tutorials",
     featured: true,
+    visual: "rl",
+    accent: "blue",
     date: "2026-12-24",
     format: "Interactive · 11 steps + 5 labs",
     readTime: "45 min",
@@ -54,21 +77,6 @@ window.POSTS = [
     extras: [
       { label: "Sample code (minimalRL)", url: "./tutorials/rl-fundamentals/minimalRL/index.html" },
       { label: "Upstream minimalRL", url: "https://github.com/seungeunrho/minimalRL", external: true }
-    ]
-  },
-  {
-    title: "How CUDA Runs on a GPU (Tesla T4)",
-    section: "Tutorials", // "Tutorials" or "Posts"
-    featured: true,
-    date: "2026-12-22",
-    format: "Interactive · 5 parts",
-    readTime: "20 min",
-    url: "./tutorials/cuda-on-t4/index.html",
-    summary: "One district, forty schools, four teachers per school. Zoom from CPU memory to a single warp lane, run a live 40-SM 4-resource placement simulator, break __syncthreads() in tiled matrix multiplication, and explore 1D vs. 2D name tags, coalescing, and warp divergence.",
-    tags: ["CUDA", "GPU", "Tesla T4", "Systems"],
-    extras: [
-      { label: "Colab T4 lab", url: "https://colab.research.google.com/github/igtzolas179/igtzolas179.github.io/blob/main/tutorials/cuda-on-t4/colab_t4_lab.ipynb", external: true },
-      { label: "Source (.cu)", url: "./tutorials/cuda-on-t4/src/vector_add.cu" }
     ]
   }
   // Example future post:

@@ -5,14 +5,31 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="An intuition-first interactive guide from Decision Trees and Shannon Entropy to Random Forests and a from-scratch PyTorch Gradient Boosting implementation.">
 <title>Tree Models from Scratch: Decision Trees, Random Forests &amp; Gradient Boosting</title>
+<link rel="icon" type="image/svg+xml" href="../../favicon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<script src="../../site-theme.js"></script>
+<link rel="stylesheet" href="../../site-bar.css">
 <link rel="stylesheet" href="../diffusion-trails-to-places/vendor/katex/katex.min.css">
 <link rel="stylesheet" href="./styles.css">
 <script src="../diffusion-trails-to-places/vendor/katex/katex.min.js" defer></script>
 <script src="../diffusion-trails-to-places/vendor/katex/auto-render.min.js" defer></script>
 </head>
-<body id="top">
+<body id="top" class="has-site-topbar">
+<header class="site-topbar" aria-label="Portfolio navigation">
+  <div class="site-topbar-inner">
+    <a class="site-topbar-home" href="../../index.html">← Home<span class="home-extra"> · Tutorials</span></a>
+    <nav class="site-topbar-nav" aria-label="Switch tutorial">
+      <a href="../diffusion-trails-to-places/index.html">Diffusion</a>
+      <a href="../cuda-on-t4/index.html">CUDA T4</a>
+      <a href="./index.html" aria-current="page">Tree Models</a>
+      <a href="../rl-fundamentals/index.html">Deep RL</a>
+    </nav>
+    <div class="site-topbar-actions">
+      <button class="site-topbar-theme" id="theme-toggle" type="button" aria-label="Toggle light and dark theme">☾ Dark</button>
+    </div>
+  </div>
+</header>
 <div class="layout">
 <nav class="toc" aria-label="Contents">
   <span class="toc-title">Contents</span>
@@ -32,7 +49,6 @@
 </nav>
 
 <main>
-  <div style="margin-bottom:-36px;font-family:var(--font-mono);font-size:12px;"><a href="../../index.html" style="color:var(--accent);text-decoration:none;font-weight:600;">← Home / Tutorials</a></div>
   <div class="crumb" id="crumb" aria-live="polite"></div>
 
   <header style="display:flex;flex-direction:column;gap:14px">
@@ -607,7 +623,6 @@
 </main>
 </div>
 
-<button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle light and dark theme">Theme</button>
 <button class="to-top" type="button" aria-label="Back to top" onclick="window.scrollTo({top:0,behavior:'smooth'})">↑ Top</button>
 
 <script src="./data.js"></script>

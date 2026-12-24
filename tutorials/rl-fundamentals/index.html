@@ -4,8 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Deep RL Fundamentals: Dynamic Programming to PPO &amp; DQN to SAC</title>
+<link rel="icon" type="image/svg+xml" href="../../favicon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<script src="../../site-theme.js"></script>
+<link rel="stylesheet" href="../../site-bar.css">
 <style>
 /* Layout: one reading column; numbered steps (it is a real progression); algorithm boxes set in mono as "lab notebook" inserts */
 :root {
@@ -502,7 +505,21 @@ main pre:not(.diagram) { white-space: pre-wrap; overflow-wrap: anywhere; }
 }
 </style>
 </head>
-<body id="top">
+<body id="top" class="has-site-topbar">
+<header class="site-topbar" aria-label="Portfolio navigation">
+  <div class="site-topbar-inner">
+    <a class="site-topbar-home" href="../../index.html">← Home<span class="home-extra"> · Tutorials</span></a>
+    <nav class="site-topbar-nav" aria-label="Switch tutorial">
+      <a href="../diffusion-trails-to-places/index.html">Diffusion</a>
+      <a href="../cuda-on-t4/index.html">CUDA T4</a>
+      <a href="../tree-models-from-scratch/index.html">Tree Models</a>
+      <a href="./index.html" aria-current="page">Deep RL</a>
+    </nav>
+    <div class="site-topbar-actions">
+      <button class="site-topbar-theme" id="theme-toggle" type="button" aria-label="Toggle light and dark theme">☾ Dark</button>
+    </div>
+  </div>
+</header>
 <div class="layout">
 <nav class="toc" aria-label="Contents">
   <span class="toc-title">Contents</span>
@@ -542,7 +559,6 @@ main pre:not(.diagram) { white-space: pre-wrap; overflow-wrap: anywhere; }
   </ol>
 </nav>
 <main>
-  <div style="margin-bottom:-42px;font-family:var(--font-mono);font-size:12px;"><a href="../../index.html" style="color:var(--accent);text-decoration:none;font-weight:600;">← Home / Tutorials</a></div>
   <div class="crumb" id="crumb" aria-live="polite"></div>
   <header style="display:flex;flex-direction:column;gap:14px">
     <span class="eyebrow">Deep RL fundamentals · reading notes</span>
@@ -3975,7 +3991,6 @@ SAC                           curious, sample-efficient continuous control</pre>
   <nav class="pager" id="pager" aria-label="Previous and next page"></nav>
 </main>
 </div>
-<button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle light and dark theme">Theme</button>
 <button class="to-top" type="button" aria-label="Back to top" onclick="window.scrollTo({top:0,behavior:'smooth'})">↑ Top</button>
 
 <script>
@@ -4765,7 +4780,8 @@ window.MathJax = {
     }
     tBtn.addEventListener('click', function () {
       var next = currentTheme() === 'dark' ? 'light' : 'dark';
-      document.documentElement.setAttribute('data-theme', next);
+      if (window.SiteTheme) window.SiteTheme.set(next);
+      else document.documentElement.setAttribute('data-theme', next);
       syncThemeBtn();
     });
     syncThemeBtn();

@@ -72,17 +72,27 @@ const dockFlatCtx = dockFlatCanvas.getContext('2d');
 let flatBgCache = null;
 
 /* ==================== THEME ==================== */
-function applyTheme(theme) {
+function applyTheme(theme, persist = true) {
   document.documentElement.dataset.theme = theme;
   $('theme-toggle').textContent = theme === 'dark' ? '☀ Light' : '☾ Dark';
-  try { localStorage.setItem('t2p-theme', theme); } catch (_) {}
+  if (persist) {
+    try {
+      localStorage.setItem('site-theme', theme);
+      localStorage.setItem('t2p-theme', theme);
+    } catch (_) {}
+  }
 }
 $('theme-toggle').addEventListener('click', () => {
-  applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+  applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark', true);
 });
 try {
-  const saved = localStorage.getItem('t2p-theme');
-  if (saved === 'light' || saved === 'dark') applyTheme(saved);
+  const saved = localStorage.getItem('site-theme') || localStorage.getItem('t2p-theme');
+  if (saved === 'light' || saved === 'dark') {
+    applyTheme(saved, false);
+  } else {
+    const sys = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    applyTheme(sys, false);
+  }
 } catch (_) {}
 
 /* ==================== ROUTING ==================== */

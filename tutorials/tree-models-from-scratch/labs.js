@@ -128,7 +128,8 @@
   if (themeBtn) {
     themeBtn.addEventListener("click", () => {
       const next = currentTheme() === "dark" ? "light" : "dark";
-      document.documentElement.setAttribute("data-theme", next);
+      if (window.SiteTheme) window.SiteTheme.set(next);
+      else document.documentElement.setAttribute("data-theme", next);
       syncThemeBtn();
     });
     syncThemeBtn();

@@ -1,0 +1,163 @@
+/* Shared slim sticky top bar across tutorials (Modern Technical Lab shell) */
+:root {
+  --sb-bg: rgba(244, 246, 249, 0.86);
+  --sb-border: #dde2ea;
+  --sb-ink: #18202e;
+  --sb-muted: #5a6476;
+  --sb-pill-bg: #ffffff;
+  --sb-pill-hover: #eef2f7;
+  --sb-accent: #2b55c9;
+  --sb-accent-soft: #e6ecfb;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --sb-bg: rgba(17, 21, 28, 0.86);
+    --sb-border: #263041;
+    --sb-ink: #e8eef6;
+    --sb-muted: #98a6bb;
+    --sb-pill-bg: #181e28;
+    --sb-pill-hover: #212a38;
+    --sb-accent: #7aa2ff;
+    --sb-accent-soft: rgba(122, 162, 255, 0.14);
+  }
+}
+
+:root[data-theme="dark"] {
+  --sb-bg: rgba(17, 21, 28, 0.86);
+  --sb-border: #263041;
+  --sb-ink: #e8eef6;
+  --sb-muted: #98a6bb;
+  --sb-pill-bg: #181e28;
+  --sb-pill-hover: #212a38;
+  --sb-accent: #7aa2ff;
+  --sb-accent-soft: rgba(122, 162, 255, 0.14);
+}
+
+.site-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 80;
+  width: 100%;
+  background: var(--sb-bg);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--sb-border);
+  font-family: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+.site-topbar-inner {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 9px max(18px, env(safe-area-inset-left, 0px));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.site-topbar-home {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  text-decoration: none;
+  color: var(--sb-ink);
+  font-family: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 5px 11px;
+  border-radius: 8px;
+  border: 1px solid var(--sb-border);
+  background: var(--sb-pill-bg);
+  white-space: nowrap;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+
+.site-topbar-home:hover {
+  border-color: var(--sb-accent);
+  color: var(--sb-accent);
+  background: var(--sb-pill-hover);
+  text-decoration: none;
+}
+
+.site-topbar-nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.site-topbar-nav::-webkit-scrollbar { display: none; }
+
+.site-topbar-nav a {
+  text-decoration: none;
+  color: var(--sb-muted);
+  font-size: 12.5px;
+  font-weight: 500;
+  padding: 5px 10px;
+  border-radius: 7px;
+  white-space: nowrap;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.site-topbar-nav a:hover {
+  color: var(--sb-ink);
+  background: var(--sb-pill-hover);
+  text-decoration: none;
+}
+
+.site-topbar-nav a[aria-current="page"] {
+  color: var(--sb-accent);
+  background: var(--sb-accent-soft);
+  font-weight: 600;
+}
+
+.site-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.site-topbar-theme {
+  font-family: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--sb-muted);
+  background: var(--sb-pill-bg);
+  border: 1px solid var(--sb-border);
+  border-radius: 8px;
+  padding: 5px 11px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+
+.site-topbar-theme:hover {
+  border-color: var(--sb-accent);
+  color: var(--sb-ink);
+  background: var(--sb-pill-hover);
+}
+
+/* Adjust body/layout spacing cleanly for TOC-based tutorials (RL & Tree Models) */
+body.has-site-topbar {
+  padding-top: 0 !important;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+}
+
+body.has-site-topbar .layout {
+  padding-top: 32px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+
+body.has-site-topbar .toc {
+  top: 68px;
+}
+
+@media (max-width: 720px) {
+  .site-topbar-inner { padding: 8px 12px; gap: 8px; }
+  .site-topbar-nav a { font-size: 12px; padding: 4px 8px; }
+  .site-topbar-home span.home-extra { display: none; }
+}
