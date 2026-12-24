@@ -1,0 +1,58 @@
+// Single registry of every tutorial and blog post on this site.
+// To publish a new piece:
+//   1. Create its folder/file under tutorials/<slug>/index.html or posts/<slug>.html
+//   2. Add one entry to the POSTS array below.
+
+window.SITE_CONFIG = {
+  title: "Engineering Notes & Tutorials",
+  kicker: "Systems · AI · Robotics · GPUs",
+  headline: "Visual tutorials and field notes on how machines actually work.",
+  intro: "Interactive guides and short technical essays built from first principles — concrete numbers, clean mental models, and runnable code.",
+  about: "A personal notebook of interactive tutorials and technical posts. Everything here is plain HTML, CSS, and JavaScript with zero build step.",
+  githubUrl: "https://github.com/itzolas"
+};
+
+window.POSTS = [
+  {
+    title: "Deep RL Fundamentals: Dynamic Programming to PPO & DQN to SAC",
+    section: "Tutorials",
+    featured: true,
+    date: "2026-12-24",
+    format: "Interactive · 11 steps + 5 labs",
+    readTime: "45 min",
+    url: "./tutorials/rl-fundamentals/index.html",
+    summary: "A complete, paged visual guide from tabular Dynamic Programming through on-policy policy gradients (REINFORCE, Actor-Critic, A2C/A3C, GAE, PPO) to off-policy continuous control (DQN, Double DQN, DDPG, TD3, SAC) — with 5 embedded interactive labs, animated sand-tray PPO clipping, and line-linked PyTorch code adapted from seungeunrho/minimalRL.",
+    tags: ["RL", "Deep Learning", "PPO", "SAC", "PyTorch"],
+    extras: [
+      { label: "Sample code (minimalRL)", url: "./tutorials/rl-fundamentals/minimalRL/index.html" },
+      { label: "Upstream minimalRL", url: "https://github.com/seungeunrho/minimalRL", external: true }
+    ]
+  },
+  {
+    title: "How CUDA Runs on a GPU (Tesla T4)",
+    section: "Tutorials", // "Tutorials" or "Posts"
+    featured: true,
+    date: "2026-12-22",
+    format: "Interactive · 5 parts",
+    readTime: "20 min",
+    url: "./tutorials/cuda-on-t4/index.html",
+    summary: "One district, forty schools, four teachers per school. Zoom from CPU memory to a single warp lane, run a live 40-SM 4-resource placement simulator, break __syncthreads() in tiled matrix multiplication, and explore 1D vs. 2D name tags, coalescing, and warp divergence.",
+    tags: ["CUDA", "GPU", "Tesla T4", "Systems"],
+    extras: [
+      { label: "Colab T4 lab", url: "https://colab.research.google.com/github/itzolas/itzolas.github.io/blob/main/tutorials/cuda-on-t4/colab_t4_lab.ipynb", external: true },
+      { label: "Source (.cu)", url: "./tutorials/cuda-on-t4/src/vector_add.cu" }
+    ]
+  }
+  // Example future post:
+  // {
+  //   title: "Your Next Post Title",
+  //   section: "Posts",
+  //   featured: false,
+  //   date: "2027-01-10",
+  //   format: "Article",
+  //   readTime: "6 min",
+  //   url: "./posts/your-next-post.html",
+  //   summary: "A concise two-sentence summary of what the reader will learn.",
+  //   tags: ["Robotics", "ROS 2"]
+  // }
+];

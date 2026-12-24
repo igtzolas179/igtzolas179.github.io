@@ -1,0 +1,14 @@
+# Compiled CUDA binaries
+vector_add
+matmul_naive
+matmul_tiled
+matmul_racy
+stride_bench
+*.o
+*.out
+
+# OS & Python
+.DS_Store
+__pycache__/
+*.pyc
+.ipynb_checkpoints/

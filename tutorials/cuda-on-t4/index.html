@@ -1,0 +1,1806 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How CUDA Runs on a GPU · Interactive Tesla T4 Tutorial</title>
+<style>
+  :root {
+    --paper: #ebe4d6;
+    --ink: #1c1915;
+    --muted: #5e584e;
+    --stage: #121a16;
+    --panel: #1b2820;
+    --host: #1a2733;
+    --line: rgba(239, 232, 220, 0.16);
+    --text: #f3eee4;
+    --soft: #c9d0c8;
+    --gold: #e6b15a;
+    --gold-2: #f4ddb0;
+    --green: #8fceb0;
+    --accent: #2d6a4f;
+    --danger: #d95d4a;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--paper); color: var(--ink); }
+  body { font-family: "Iowan Old Style", Palatino, Georgia, serif; min-height: 100vh; }
+  button { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; cursor: pointer; }
+  a { color: var(--accent); }
+  code { font-family: ui-monospace, Menlo, monospace; font-size: 0.88em; }
+  .app { max-width: 1120px; margin: 0 auto; padding: 22px 22px 56px; }
+  .kicker {
+    margin: 0 0 10px;
+    font-family: ui-monospace, Menlo, monospace;
+    font-size: 12px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  .kicker a { text-decoration: none; font-weight: 600; }
+  .kicker a:hover { text-decoration: underline; }
+  h1 { margin: 6px 0 14px; font-size: 34px; font-weight: 560; letter-spacing: -0.03em; }
+  .lede { margin: 0 0 14px; max-width: 48rem; font-size: 17.5px; line-height: 1.45; color: var(--muted); }
+  .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; }
+  .tabs button { border: 1px solid #d3cbbd; background: transparent; color: var(--ink); border-radius: 999px; padding: 6px 14px; font-size: 13px; }
+  .tabs button.on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .rail { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .caption { max-width: 50rem; margin-bottom: 12px; }
+  .caption h2 { margin: 0 0 6px; font-size: 26px; letter-spacing: -0.02em; font-weight: 560; }
+  .caption p { margin: 0; font-size: 18px; line-height: 1.42; }
+  .formula {
+    margin: 8px 0 0;
+    font-family: ui-monospace, Menlo, monospace;
+    font-size: 13.5px;
+    color: var(--accent);
+    background: rgba(45, 106, 79, 0.08);
+    border-left: 3px solid var(--accent);
+    padding: 5px 10px;
+    border-radius: 0 6px 6px 0;
+    display: inline-block;
+  }
+  .formula.danger {
+    color: #9e3222;
+    background: rgba(217, 93, 74, 0.12);
+    border-left-color: var(--danger);
+  }
+  .rail button, .nav button {
+    border: 1px solid #d3cbbd;
+    background: transparent;
+    color: var(--ink);
+    border-radius: 999px;
+    padding: 6px 12px;
+    font-size: 12.5px;
+  }
+  .rail button.on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .rail button.done { background: #ddd4c4; }
+  .rail button.sync-pill { border-style: dashed; }
+  .rail button.sync-off { text-decoration: line-through; opacity: 0.55; border-color: var(--danger); color: #9e3222; }
+  .jump { margin: -6px 0 14px; font-family: ui-monospace, Menlo, monospace; font-size: 13px; }
+
+  #stage {
+    min-height: 610px;
+    background: var(--stage);
+    color: var(--text);
+    border-radius: 18px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    box-shadow: 0 18px 50px rgba(40, 30, 10, 0.12);
+  }
+  .zoom-map {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 6px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--line);
+  }
+  .znode {
+    text-align: left;
+    border: 1px solid rgba(239, 232, 220, 0.14);
+    background: #17231d;
+    color: var(--soft);
+    border-radius: 9px;
+    padding: 6px 9px;
+    font-size: 11px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    opacity: 0.58;
+  }
+  .znode b { font-size: 11.5px; color: var(--text); font-weight: 600; }
+  .znode span { font-size: 10px; opacity: 0.85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .znode.ancestor { opacity: 0.92; border-color: rgba(143, 206, 176, 0.35); background: #1d3127; }
+  .znode.ancestor b { color: var(--green); }
+  .znode.active { opacity: 1; border-color: var(--gold); background: #332c19; }
+  .znode.active b { color: var(--gold-2); }
+  .znode:hover { opacity: 1; border-color: var(--gold); }
+
+  #pic { flex: 1; min-height: 0; }
+  .pic-anim { animation: zoomIn 0.16s ease-out; }
+  @keyframes zoomIn {
+    from { opacity: 0.7; transform: scale(0.994); }
+    to { opacity: 1; transform: scale(1); }
+  }
+  .machine { display: grid; grid-template-columns: 210px 76px 1fr; gap: 12px; height: 525px; }
+  .panel {
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .host { background: var(--host); }
+  .gpu { background: var(--panel); }
+  .dim { opacity: 0.38; }
+  .panel-title, .gpuhead, .layer, .eq, .note, .call, .stat-pill {
+    font-family: ui-monospace, Menlo, monospace;
+  }
+  .panel-title { margin: 0 0 10px; font-size: 13px; font-weight: 600; color: var(--soft); }
+  .bars { display: flex; flex-direction: column; gap: 8px; flex: 1; justify-content: center; }
+  .bar { border-radius: 8px; padding: 8px 10px; min-height: 48px; }
+  .bar b { display: block; font-size: 13px; }
+  .bar span { font-size: 11.5px; opacity: 0.85; }
+  .full { background: linear-gradient(90deg, var(--gold), var(--gold-2)); color: #2a2112; }
+  .empty {
+    color: var(--soft);
+    background: repeating-linear-gradient(-45deg, transparent, transparent 5px, rgba(255,255,255,0.05) 5px, rgba(255,255,255,0.05) 10px);
+    border: 1px dashed rgba(255,255,255,0.28);
+  }
+  .pcie { display: flex; align-items: center; justify-content: center; position: relative; }
+  .track { position: absolute; left: 8px; right: 8px; height: 2px; background: rgba(243,238,228,0.25); }
+  .pcie-label { position: absolute; bottom: 38%; font-family: ui-monospace, Menlo, monospace; font-size: 10px; color: var(--soft); opacity: 0.7; }
+  .parcel {
+    position: relative; z-index: 1; background: var(--gold); color: #2a2112;
+    border-radius: 6px; font-size: 11px; padding: 4px 6px; opacity: 0;
+    font-family: ui-monospace, Menlo, monospace;
+  }
+  .s1 .parcel { animation: toright 1.6s ease-in-out infinite; }
+  .s8 .parcel { animation: toleft 1.6s ease-in-out infinite; }
+  @keyframes toright {
+    0% { transform: translateX(-18px); opacity: 0; }
+    25% { opacity: 1; }
+    100% { transform: translateX(18px); opacity: 0; }
+  }
+  @keyframes toleft {
+    0% { transform: translateX(18px); opacity: 0; }
+    25% { opacity: 1; }
+    100% { transform: translateX(-18px); opacity: 0; }
+  }
+  .gpuhead { display: flex; justify-content: space-between; gap: 8px; align-items: center; font-size: 12px; color: var(--soft); margin-bottom: 8px; flex-wrap: wrap; }
+  .queue { color: var(--gold-2); }
+  .sms { flex: 1; display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(5, 1fr); gap: 5px; min-height: 0; }
+  .sm {
+    border: 1px solid rgba(143, 206, 176, 0.25);
+    background: #20352c; color: var(--green); border-radius: 8px; font-size: 11px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  }
+  .sm small { font-size: 9px; opacity: 0.85; }
+  .sm.live { background: #2a5342; color: var(--gold-2); border-color: rgba(230, 177, 90, 0.35); }
+  .sm.hint { animation: pulse 1.5s ease-in-out infinite; }
+  @keyframes pulse { 50% { outline: 2px solid var(--gold); } }
+  .sm:hover, .sm:focus-visible, .seat:hover, .seat:focus-visible, .rowbtn:hover, .rowbtn:focus-visible, .wcell:hover, .wcell:focus-visible, .lane:hover, .lane:focus-visible {
+    outline: 2px solid var(--gold);
+  }
+  .l2 { margin-top: 8px; font-size: 11px; color: var(--soft); font-family: ui-monospace, Menlo, monospace; }
+  .gddr { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-top: 6px; }
+  .eq { background: #243028; color: var(--gold-2); border-radius: 10px; padding: 10px 12px; font-size: 13.5px; }
+  .seats, .rows { display: flex; flex-direction: column; gap: 6px; }
+  .seat, .rowbtn {
+    display: grid; grid-template-columns: 130px 1fr auto; gap: 10px; align-items: center; text-align: left;
+    background: #24362c; color: var(--text); border: 1px solid rgba(143, 206, 176, 0.2);
+    border-radius: 10px; padding: 8px 12px; font-size: 13px;
+  }
+  .seat.marked { border-color: var(--gold); background: #3a3420; }
+  .seat em, .rowbtn em { font-style: normal; color: var(--gold-2); font-size: 12px; }
+  .empty-rooms { border: 1px dashed rgba(243, 238, 228, 0.22); border-radius: 10px; padding: 8px 12px; color: var(--soft); font-family: ui-monospace, Menlo, monospace; font-size: 12px; opacity: 0.8; }
+  .note { color: var(--soft); font-size: 12px; line-height: 1.45; margin: 0; }
+
+  .sched-banner {
+    background: #243028; border-left: 3px solid var(--gold); border-radius: 0 10px 10px 0;
+    padding: 8px 12px; margin-bottom: 10px; font-family: ui-monospace, Menlo, monospace; font-size: 12.5px; color: var(--gold-2); line-height: 1.4;
+  }
+  .sched-banner.arrived { border-left-color: var(--green); color: #d6f5e6; background: #1d352a; }
+  .quarters { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; border: 1px solid rgba(230, 177, 90, 0.35); border-radius: 14px; padding: 8px; }
+  .quarter { background: #1a2822; border-radius: 10px; padding: 8px; }
+  .quarter h3 { margin: 0 0 2px; font-size: 13px; color: var(--gold-2); font-family: ui-monospace, Menlo, monospace; font-weight: 600; }
+  .quarter p { margin: 0 0 6px; color: var(--soft); font-size: 11px; font-family: ui-monospace, Menlo, monospace; }
+  .wgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+  .wcell { border: 0; border-radius: 5px; padding: 6px 2px; font-size: 10px; color: #e7f6ee; background: #2a5342; text-align: center; }
+  .wcell.issue { background: var(--gold); color: #241c0e; font-weight: 700; }
+  .wcell.arrived { background: var(--green); color: #0f2419; font-weight: 700; box-shadow: 0 0 0 2px #f4ddb0; }
+  .wcell.wait { background: #4a3525; color: #f4cda3; border: 1px dashed rgba(230, 177, 90, 0.55); }
+  .cycle { background: var(--gold); color: #241c0e; border: 0; border-radius: 999px; padding: 6px 12px; font-size: 12px; font-weight: 600; }
+  .cycle.ghost { background: transparent; color: var(--soft); border: 1px solid var(--line); font-weight: 400; }
+  .legend { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 8px; font-family: ui-monospace, Menlo, monospace; font-size: 11px; color: var(--soft); }
+  .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: middle; }
+
+  .lanes { display: grid; grid-template-columns: repeat(32, 1fr); gap: 3px; }
+  .lane { border: 0; background: #24362c; color: var(--text); border-radius: 4px; padding: 9px 0; font-size: 10px; }
+  .lane.on { background: var(--gold); color: #241c0e; font-weight: 700; }
+  .lane.masked { background: #1d2520; color: rgba(201, 208, 200, 0.35); border: 1px dashed rgba(201, 208, 200, 0.2); }
+  .lane.active-if { background: var(--gold); color: #241c0e; font-weight: 700; }
+  .lane.active-else { background: var(--green); color: #102419; font-weight: 700; }
+  .readout { background: #243028; border-radius: 12px; padding: 12px 14px; margin: 10px 0; font-family: ui-monospace, Menlo, monospace; font-size: 14.5px; line-height: 1.5; }
+  .readout b { color: var(--gold-2); font-size: 17px; }
+  .stack { position: relative; display: grid; gap: 6px; }
+  .layer { border-radius: 8px; padding: 8px 12px; background: #243028; color: var(--soft); font-size: 13px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .layer.hot { background: #3a4a32; color: var(--gold-2); }
+  .layer.gddr { background: #3a2c1c; }
+  .layer.gddr.hot { background: #4f3a1e; color: var(--gold-2); }
+  .packet {
+    position: absolute; left: 50%; width: 112px; margin-left: -56px; text-align: center;
+    background: var(--gold); color: #241c0e; border-radius: 7px; font-size: 11.5px; padding: 4px 0;
+    font-family: ui-monospace, Menlo, monospace; font-weight: 700; z-index: 2; animation: climb 2.2s ease-in-out infinite;
+  }
+  .packet.down { animation: drop 2.2s ease-in-out infinite; }
+  @keyframes climb { 0% { top: 76%; } 65% { top: 4%; } 100% { top: 4%; opacity: 0.15; } }
+  @keyframes drop { 0% { top: 4%; } 65% { top: 76%; } 100% { top: 76%; opacity: 0.15; } }
+  .nav { display: flex; gap: 8px; margin-top: 12px; align-items: center; flex-wrap: wrap; }
+  .nav button.primary { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .nav button:disabled { opacity: 0.4; cursor: default; }
+  .hint { color: var(--muted); font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
+
+  .bridge {
+    margin-top: 22px; background: #f6efe2; border: 1px solid #d7ccb8; border-radius: 14px;
+    padding: 14px 16px; display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap;
+  }
+  .bridge p { margin: 0; max-width: 44rem; font-size: 16.5px; line-height: 1.42; }
+  .bridge button { background: var(--accent); color: #f6efe2; border: 0; border-radius: 999px; padding: 9px 16px; font-size: 13px; }
+
+  /* Settled names & rules */
+  #settled { margin-top: 28px; }
+  #settled h2 { margin: 22px 0 8px; font-size: 22px; font-weight: 560; letter-spacing: -0.02em; }
+  #settled > p { margin: 0 0 8px; max-width: 46rem; font-size: 18px; line-height: 1.42; }
+  .pairs { display: grid; grid-template-columns: 1fr 1fr; gap: 0 28px; max-width: 54rem; }
+  .pair { display: grid; grid-template-columns: 11.5rem 1fr; gap: 10px; padding: 7px 0; border-top: 1px solid #d3cbbd; font-size: 16px; line-height: 1.35; }
+  .pair b { font-weight: 600; }
+  .rules { margin: 0; padding-left: 1.2rem; max-width: 48rem; }
+  .rules li { margin: 0 0 12px; font-size: 18px; line-height: 1.42; }
+
+  /* Q&A cards, quotes, tables & simulator */
+  .qa { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .qa section { background: #f6efe2; border-radius: 14px; padding: 14px 16px; }
+  .qa section.wide { grid-column: 1 / -1; }
+  .codepair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 4px 0 8px; }
+  .codepair > div { min-width: 0; }
+  .codehead { margin: 0 0 4px !important; font-family: ui-monospace, Menlo, monospace; font-size: 12px !important; color: var(--accent); }
+  .qa h3 { margin: 0 0 8px; font-size: 19px; font-weight: 600; }
+  .qa h4 { margin: 14px 0 6px; font-size: 17px; font-weight: 600; }
+  .quote { margin: 0 0 12px; padding: 10px 14px; border-left: 3px solid var(--accent); background: #fffaf1; border-radius: 0 10px 10px 0; font-size: 17px; line-height: 1.45; font-style: italic; }
+  .sumline { background: #efe4cf; border-radius: 10px; padding: 8px 12px; }
+  .qa p, .qa li { font-size: 16px; line-height: 1.45; margin: 0 0 8px; }
+  .qa pre { background: var(--stage); color: var(--gold-2); border-radius: 10px; padding: 10px 12px; font-size: 12.5px; overflow-x: auto; margin: 0 0 8px; }
+  .checks { margin: 0 0 8px; padding-left: 1.3rem; }
+  .cmp { width: 100%; border-collapse: collapse; font-size: 14.5px; margin: 4px 0 8px; }
+  .cmp th, .cmp td { text-align: left; padding: 7px 8px; border-top: 1px solid #d3cbbd; vertical-align: top; }
+  .cmp thead th { font-family: ui-monospace, Menlo, monospace; font-size: 12px; color: var(--accent); border-top: 0; }
+  .cmp tbody th { font-weight: 600; }
+  .tryhead { margin: 26px 0 6px; font-size: 24px; font-weight: 560; letter-spacing: -0.02em; }
+  .tryintro { margin: 0 0 12px; max-width: 48rem; font-size: 17px; line-height: 1.45; }
+  .vocab { display: flex; gap: 6px; align-items: center; margin-bottom: 10px; font-family: ui-monospace, Menlo, monospace; font-size: 12px; color: var(--muted); }
+  .vocab button { border: 1px solid #d3cbbd; background: transparent; color: var(--ink); border-radius: 999px; padding: 5px 12px; font-size: 12px; }
+  .vocab button.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .controls { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 10px; }
+  .controls label { display: flex; flex-direction: column; gap: 4px; font-family: ui-monospace, Menlo, monospace; font-size: 12px; color: var(--muted); }
+  .controls select { font: 15px ui-monospace, Menlo, monospace; padding: 6px 8px; border-radius: 8px; border: 1px solid #c9bfae; background: #fffaf1; color: var(--ink); }
+  .launchline { font-size: 16px; line-height: 1.45; margin-bottom: 10px; max-width: 60rem; }
+  .fit { background: #f6efe2; border-radius: 14px; padding: 12px 14px; margin-bottom: 12px; }
+  .fit h3 { margin: 0 0 6px; font-size: 18px; font-weight: 600; }
+  .fitrow { display: grid; grid-template-columns: 15rem 1fr 7rem 7rem; gap: 10px; align-items: center; padding: 6px 8px; border-top: 1px solid #ddd3c2; font-size: 14px; border-radius: 6px; }
+  .fitrow .fhow { font-family: ui-monospace, Menlo, monospace; font-size: 12px; color: var(--muted); }
+  .fitrow em { font-style: normal; font-family: ui-monospace, Menlo, monospace; font-size: 12px; color: #8a5a12; }
+  .fitrow.bind { background: #f4ddb0; }
+  .fitsum { margin: 8px 0 0; font-size: 16px; line-height: 1.45; }
+  .err { margin: 0; color: #8a2a1a; font-family: ui-monospace, Menlo, monospace; font-size: 14px; }
+  .simstage { background: var(--stage); color: var(--text); border-radius: 18px; padding: 14px; box-shadow: 0 18px 50px rgba(40, 30, 10, 0.12); }
+  .simhead { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; align-items: center; font-family: ui-monospace, Menlo, monospace; font-size: 13px; color: var(--soft); }
+  .simhead b { color: var(--gold-2); }
+  .simbtns { display: flex; gap: 6px; }
+  .simnote { margin: 8px 0 10px; font-size: 15px; line-height: 1.4; color: var(--text); min-height: 2.8em; }
+  .simbody { display: grid; grid-template-columns: 1fr 290px; gap: 12px; }
+  .smgrid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 5px; }
+  .smtile { background: #1b2820; border: 1px solid var(--line); border-radius: 8px; padding: 4px; color: var(--soft); font-size: 10px; text-align: left; }
+  .smtile.sel { outline: 2px solid var(--gold); }
+  .smtile span { display: block; margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .wslots { display: grid; grid-template-columns: repeat(8, 1fr); gap: 1px; }
+  .wslots i { display: block; aspect-ratio: 1; border-radius: 2px; }
+  .wslots i.free { background: rgba(255,255,255,0.06); }
+  .wslots i.fresh { outline: 1.5px solid var(--gold-2); outline-offset: -1px; }
+  .inspector { background: #1b2820; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; font-size: 13px; }
+  .inspector h3 { margin: 0 0 6px; font-size: 15px; font-family: ui-monospace, Menlo, monospace; color: var(--gold-2); }
+  .inspector .muted { color: var(--soft); font-size: 12px; }
+  .chip { display: inline-block; border-radius: 4px; padding: 0 4px; margin: 1px; color: #141414; font-family: ui-monospace, Menlo, monospace; font-size: 11px; }
+  .meter { margin: 8px 0; }
+  .mlabel { display: flex; justify-content: space-between; font-family: ui-monospace, Menlo, monospace; font-size: 11px; color: var(--soft); }
+  .mbar { display: flex; height: 9px; background: rgba(255,255,255,0.07); border-radius: 5px; overflow: hidden; margin: 3px 0; }
+  .mbar .used { background: var(--green); }
+  .mbar .need { background: var(--gold); opacity: 0.75; }
+  .mbar .need.no { background: #d0644a; opacity: 0.9; }
+  .mneed { font-family: ui-monospace, Menlo, monospace; font-size: 11px; color: var(--soft); }
+  .verdict { margin: 10px 0 0; font-size: 14px; line-height: 1.4; }
+  .note2 { color: var(--muted); font-size: 14px; line-height: 1.45; max-width: 52rem; }
+
+  /* Tab 3: One class */
+  .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 0 12px; max-width: 56rem; }
+  .compare-card { background: #f6efe2; border: 1px solid #d7ccb8; border-radius: 12px; padding: 11px 14px; }
+  .compare-card.good { border-color: var(--accent); background: #edf4ee; }
+  .compare-card b { display: block; font-family: ui-monospace, Menlo, monospace; font-size: 12.5px; color: var(--ink); margin-bottom: 4px; }
+  .compare-card p { margin: 0; font-size: 15px; line-height: 1.38; color: var(--muted); }
+  .knob-bar { background: #f6efe2; border: 1px solid #d7ccb8; border-radius: 14px; padding: 10px 14px; margin-bottom: 12px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+  .knob-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .knob-label { font-family: ui-monospace, Menlo, monospace; font-size: 12px; font-weight: 600; color: var(--ink); margin-right: 4px; }
+  .knob-btn { border: 1px solid #cfc4b0; background: #fffaf1; color: var(--ink); border-radius: 999px; padding: 4px 11px; font-size: 12px; }
+  .knob-btn.on { background: var(--accent); color: #f6efe2; border-color: var(--accent); }
+  .knob-btn.warn.on { background: #a8422d; border-color: #a8422d; color: #fffaf1; }
+  .knob-meta { font-family: ui-monospace, Menlo, monospace; font-size: 12px; color: var(--muted); }
+  .knob-meta .warn-txt { color: #a8422d; font-weight: 700; }
+
+  .classroom { background: #f6efe2; border-radius: 18px; padding: 14px; box-shadow: 0 18px 50px rgba(40, 30, 10, 0.12); }
+  .room-bar { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; font-family: ui-monospace, Menlo, monospace; font-size: 12px; color: var(--muted); }
+  .stat-pill { background: #fffaf1; border: 1px solid #d7ccb8; border-radius: 999px; padding: 4px 10px; font-size: 12px; color: var(--ink); display: inline-block; margin-left: 4px; }
+  .stat-pill strong { color: var(--accent); }
+  .stat-pill.danger { background: #fbe8e4; border-color: var(--danger); color: #7c2417; }
+  .stat-pill.danger strong { color: #9e3222; }
+  .front { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; }
+  .store { font-family: ui-monospace, Menlo, monospace; font-size: 11px; color: var(--muted); }
+  .store b { display: block; margin-bottom: 4px; font-size: 12px; color: var(--ink); }
+  .mini { display: grid; gap: 2px; }
+  .mini span, .chalk span { display: grid; place-items: center; min-width: 1.35rem; min-height: 1.35rem; border-radius: 3px; }
+  .mini span { background: #e7ecdf; color: var(--ink); }
+  .mini span.strip { background: #f4ddb0; }
+  .mini span.mine { background: var(--gold); font-weight: 700; }
+  .board-wrap { background: #6a4428; border-radius: 12px; padding: 10px; transition: box-shadow 0.2s ease; }
+  .board-wrap.syncing { box-shadow: 0 0 0 3px var(--gold); }
+  .board-wrap.raced { box-shadow: 0 0 0 3px var(--danger); }
+  .board-label { margin: 0 0 6px; text-align: center; color: #f3e6d0; font-family: ui-monospace, Menlo, monospace; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; }
+  .board { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; background: #1e4636; border-radius: 6px; padding: 10px; color: #f4f0e0; }
+  .board h3 { margin: 0 0 6px; font-size: 13px; font-weight: 560; font-family: ui-monospace, Menlo, monospace; color: var(--gold-2); }
+  .chalk { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+  .chalk span { border: 1px solid rgba(244, 240, 224, 0.28); font-family: Georgia, serif; font-size: 18px; }
+  .chalk span.strip { background: rgba(244, 221, 176, 0.18); }
+  .chalk span.mine { background: var(--gold); color: #241c0e; border-color: var(--gold); font-weight: 700; }
+  .chalk span.clobbered { background: #9e3222; color: #fff6f3; border-color: #ff9a8a; font-weight: 700; }
+  .chalk span.clobbered.mine { outline: 2px solid #ffd46b; }
+  .room-grid { display: grid; grid-template-columns: 1fr 290px; gap: 14px; margin-top: 12px; align-items: start; }
+  .desks { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .pupil {
+    font-family: Georgia, serif; background: linear-gradient(#e3c89a, #c49a62); color: #241c0e;
+    border: 1px solid #8a6840; border-radius: 12px; padding: 8px 4px 6px;
+    display: flex; flex-direction: column; align-items: center; gap: 1px; position: relative;
+  }
+  .pupil.on { outline: 3px solid var(--gold); background: linear-gradient(#f0d7ad, #d7b07a); }
+  .pupil.bad { border-color: #b53a28; background: linear-gradient(#f2c4bc, #d98c80); }
+  .pupil.bad .slip { background: #7c2417; color: #fff6f3; }
+  .pupil .row-tag { position: absolute; top: 4px; right: 5px; font-family: ui-monospace, Menlo, monospace; font-size: 9px; opacity: 0.72; }
+  .hair, .head, .shoulders { display: block; }
+  .hair { width: 26px; height: 9px; border-radius: 10px 10px 3px 3px; margin-bottom: -8px; }
+  .head { width: 22px; height: 22px; border-radius: 50%; border: 2px solid #3a2a22; }
+  .shoulders { width: 34px; height: 10px; margin-top: 1px; border-radius: 8px 8px 2px 2px; }
+  .pupil small { font-size: 12px; }
+  .slip { margin-top: 2px; background: #f7f1e4; border-radius: 3px; min-width: 1.8rem; padding: 1px 4px; font-family: ui-monospace, Menlo, monospace; font-weight: 700; font-size: 14px; }
+  .notebook { background: #fffaf1; border: 1px solid #e0d3bc; border-radius: 12px; padding: 12px; min-height: 235px; }
+  .notebook h3 { margin: 0 0 4px; font-size: 20px; }
+  .notebook .who { margin: 0 0 8px; color: var(--muted); font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
+  .notebook ol { margin: 0; padding-left: 1.15rem; }
+  .notebook li { margin: 0 0 4px; font-family: ui-monospace, Menlo, monospace; font-size: 13px; }
+  .notebook li.now { color: #8a5a12; font-weight: 700; }
+  .notebook li.corrupt { color: #a83220; font-weight: 700; }
+  .answer { margin: 8px 0 0; font-size: 17px; }
+  .answer.bad { color: #9e3222; }
+
+  /* Traps */
+  .trap-card { background: var(--stage); color: var(--text); border-radius: 18px; padding: 16px; margin-top: 18px; box-shadow: 0 18px 50px rgba(40, 30, 10, 0.12); }
+  .trap-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+  .trap-head h2 { margin: 0; font-size: 23px; font-weight: 560; color: var(--text); }
+  .trap-head span { font-family: ui-monospace, Menlo, monospace; font-size: 12px; color: var(--gold-2); }
+  .trap-desc { margin: 0 0 12px; max-width: 50rem; font-size: 16.5px; line-height: 1.45; color: var(--soft); }
+  .dark-knobs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; align-items: center; }
+  .dark-knobs button { border: 1px solid rgba(239, 232, 220, 0.24); background: #1a2822; color: var(--soft); border-radius: 999px; padding: 5px 12px; font-size: 12px; }
+  .dark-knobs button.on { background: var(--gold); color: #241c0e; border-color: var(--gold); font-weight: 700; }
+  .dark-code { font-family: ui-monospace, Menlo, monospace; font-size: 12.5px; color: var(--gold-2); background: #1b2820; border-left: 3px solid var(--gold); padding: 6px 10px; border-radius: 0 6px 6px 0; margin-bottom: 12px; display: inline-block; }
+  .metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+  .metric { background: #1b2820; border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; font-family: ui-monospace, Menlo, monospace; }
+  .metric small { display: block; font-size: 11px; color: var(--soft); margin-bottom: 2px; }
+  .metric b { font-size: 18px; color: var(--gold-2); }
+  .metric.good b { color: var(--green); }
+  .metric.bad b { color: #ff9c8a; }
+  .sectors { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; }
+  .sector { background: #1a2822; border: 1px solid rgba(239, 232, 220, 0.14); border-radius: 8px; padding: 6px; font-family: ui-monospace, Menlo, monospace; }
+  .sector.fetched { border-color: rgba(230, 177, 90, 0.55); background: #262e23; }
+  .sector.wasted { border-color: rgba(217, 93, 74, 0.55); background: #2d201d; }
+  .sector-title { display: flex; justify-content: space-between; font-size: 10px; color: var(--soft); margin-bottom: 4px; }
+  .sector-cells { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; }
+  .scell { height: 18px; border-radius: 3px; display: grid; place-items: center; font-size: 9px; background: rgba(255, 255, 255, 0.06); color: rgba(201, 208, 200, 0.4); }
+  .scell.hit { background: var(--gold); color: #241c0e; font-weight: 700; }
+  .scell.miss { background: rgba(217, 93, 74, 0.22); color: rgba(255, 180, 165, 0.5); }
+  .div-stage { background: #1a2822; border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+  .pass-bar { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+  .pass-toggle { display: flex; gap: 6px; }
+  .pass-toggle button { border: 1px solid rgba(239, 232, 220, 0.24); background: #24362c; color: var(--text); border-radius: 999px; padding: 5px 12px; font-size: 12px; }
+  .pass-toggle button.on { background: var(--gold); color: #241c0e; border-color: var(--gold); font-weight: 700; }
+  .pass-toggle button.on-else { background: var(--green); color: #102419; border-color: var(--green); font-weight: 700; }
+  .pass-toggle button:disabled { opacity: 0.35; cursor: default; }
+  .div-note { margin: 10px 0 0; font-family: ui-monospace, Menlo, monospace; font-size: 12px; color: var(--soft); line-height: 1.45; }
+
+  /* Source code viewer */
+  .subtabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .subtabs button { border: 1px solid #d3cbbd; background: #f6efe2; color: var(--ink); border-radius: 999px; padding: 6px 14px; font-size: 12.5px; }
+  .subtabs button.on { background: var(--accent); color: #f6efe2; border-color: var(--accent); }
+  .srccard { background: var(--stage); border-radius: 16px; padding: 10px 12px 12px; margin-top: 12px; box-shadow: 0 18px 50px rgba(40, 30, 10, 0.12); }
+  .srchead { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-family: ui-monospace, Menlo, monospace; font-size: 13px; color: var(--gold-2); margin-bottom: 8px; flex-wrap: wrap; }
+  .srcbtns { display: flex; gap: 6px; align-items: center; }
+  pre.src { margin: 0; color: #e8e4da; font-size: 12.5px; line-height: 1.5; overflow-x: auto; counter-reset: ln; }
+  pre.src .l { display: block; min-height: 1.5em; padding-left: 3.2em; position: relative; white-space: pre; }
+  pre.src .l::before { counter-increment: ln; content: counter(ln); position: absolute; left: 0; width: 2.4em; text-align: right; color: #5f6b62; }
+  pre.src .cm { color: var(--green); }
+  pre.src .pp { color: #d9a7c7; }
+  .runline { margin: 6px 0 0 !important; font-size: 15px !important; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .parcel, .packet, .sm.hint, .pic-anim { animation: none; }
+    .s1 .parcel, .s8 .parcel, .packet { opacity: 1; }
+  }
+  @media (max-width: 860px) {
+    .machine { grid-template-columns: 1fr; height: auto; }
+    .zoom-map { grid-template-columns: repeat(2, 1fr); }
+    .qa, .controls, .simbody, .codepair, .compare, .metrics, .sectors { grid-template-columns: 1fr; }
+    .fitrow { grid-template-columns: 1fr 1fr; }
+    .smgrid { grid-template-columns: repeat(5, 1fr); }
+    .lanes { grid-template-columns: repeat(16, 1fr); }
+    .pairs, .pair, .front, .room-grid { grid-template-columns: 1fr; }
+    .seat, .rowbtn { grid-template-columns: 1fr; gap: 3px; }
+    h1 { font-size: 28px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <p class="kicker"><a href="../../index.html">← Home / Tutorials</a> &nbsp;·&nbsp; CUDA on a Tesla T4 · school picture</p>
+  <div class="tabs" role="tablist">
+    <button type="button" id="tab-district" class="on" role="tab" aria-selected="true">1. The district</button>
+    <button type="button" id="tab-launch" role="tab" aria-selected="false">2. Launch &amp; placement</button>
+    <button type="button" id="tab-class" role="tab" aria-selected="false">3. One class</button>
+    <button type="button" id="tab-tags" role="tab" aria-selected="false">4. Name tags &amp; traps</button>
+    <button type="button" id="tab-code" role="tab" aria-selected="false">5. Source &amp; Colab</button>
+  </div>
+
+  <!-- ========================= TAB 1: THE DISTRICT ========================= -->
+  <div id="tour">
+    <h1>One school, four teachers.</h1>
+    <p class="jump"><a href="#settled">Names and rules</a></p>
+    <div class="rail" id="rail"></div>
+    <div class="caption">
+      <h2 id="title"></h2>
+      <p id="body" aria-live="polite"></p>
+      <p class="formula" id="code-line"></p>
+    </div>
+    <div id="stage">
+      <div class="zoom-map" id="zoom-map" aria-label="Hardware hierarchy zoom"></div>
+      <div id="pic"></div>
+    </div>
+    <div class="nav">
+      <button type="button" id="prev">Back</button>
+      <button type="button" id="next" class="primary">Next</button>
+      <button type="button" id="play">Play</button>
+      <span class="hint">click the picture or zoom bar · ← → · Esc to zoom out</span>
+    </div>
+
+    <div class="bridge">
+      <p><strong>Next step in the path:</strong> see who decides the launch numbers, what “room” means across all four SM resources, and step the district office through a live 40-school launch.</p>
+      <button type="button" data-go-tab="launch">Open 2. Launch &amp; placement →</button>
+    </div>
+
+    <section id="settled">
+      <h2>Names</h2>
+      <p>The picture uses a school for the machine. These are the same words all the way through.</p>
+      <div class="pairs">
+        <div class="pair"><b>T4</b><span>A district of 40 schools.</span></div>
+        <div class="pair"><b>Block scheduler</b><span>The district office. It assigns classes to schools.</span></div>
+        <div class="pair"><b>SM</b><span>One school.</span></div>
+        <div class="pair"><b>Block slot</b><span>A classroom. A school has 16, but a class also needs seats, desks and board space, so the rooms are rarely what runs out first. This program fills four.</span></div>
+        <div class="pair"><b>Thread block</b><span>A class. PTX calls it a CTA (cooperative thread array). This program uses 256 students.</span></div>
+        <div class="pair"><b>Warp</b><span>A row of 32 students.</span></div>
+        <div class="pair"><b>Thread</b><span>One student.</span></div>
+        <div class="pair"><b>Lane</b><span>That student’s place in the row, 0–31.</span></div>
+        <div class="pair"><b>Warp scheduler</b><span>A teacher. Each school has four. A teacher does not own a class: it looks after up to 8 rows, which can come from different classes, and each cycle it calls one of them that is ready.</span></div>
+        <div class="pair"><b>Registers</b><span>The student’s desk.</span></div>
+        <div class="pair"><b>Shared memory</b><span>The class whiteboard: a section of the school’s whiteboard wall, given to one class while it is seated. No other class can see it.</span></div>
+        <div class="pair"><b>Global memory</b><span>The district storeroom, GDDR6. Every class can read and write the lists there.</span></div>
+      </div>
+
+      <h2>Rules</h2>
+      <ol class="rules">
+        <li>You choose both numbers. Every class in one launch has the same size. This program launches 3,907 classes of 256 students. That is the <code>&lt;&lt;&lt;3907, 256&gt;&gt;&gt;</code> in the launch line. The last class is short: 64 students have an index inside the lists, and 192 fail <code>if (i &lt; size)</code> and sit out. Their row still takes its turn; the teacher simply masks those students off.</li>
+        <li>The district office gives the next waiting class to a school that has room for all of it: a free classroom, enough seats, enough desks and enough board space. The class stays there until its last student is finished, then all four are handed back. The “Launch &amp; placement” tab shows this step by step. With 256 students in a class, a school holds 4 classes at once, and over this launch each school works through about 98 classes.</li>
+        <li>A class cannot see another class’s whiteboard, and it cannot wait for another class. The lists in the storeroom are visible to every class.</li>
+        <li>The whiteboard belongs to the class. The boards are kept at the school, and the classes sitting there share a limited supply. This add leaves the board blank. The class is still required, because that is the group the office can place in one school.</li>
+        <li>Each school has 4 teachers. A teacher calls one ready row per cycle, so four rows can be called at the same time. A teacher skips a row that is still waiting for its numbers.</li>
+        <li>Two teachers can call two different rows of the same class in the same cycle. One row has one teacher. All 32 students in that row hear the same command. Two classes in one school can be on different parts of the lesson at the same time.</li>
+        <li>A school holds at most 32 rows. This program fills all 32: 4 classes of 8 rows. In one cycle, 4 can be called and the other 28 are waiting. All 32 can be waiting on the storeroom together. The teachers then have nobody to call until some numbers come back.</li>
+        <li>The class numbers drawn on the picture are one possible moment, so the indexes stay easy to check. A school with room receives the next waiting class. The way rows are dealt to the four teachers is this picture’s stand-in for a split the chip makes on its own.</li>
+      </ol>
+
+      <h2>Limits the school posts</h2>
+      <p>You choose the class size and how many classes to send. The T4 posts the ceilings.</p>
+      <ol class="rules">
+        <li>A row is 32 students. Every school uses that size.</li>
+        <li>A class holds at most 1,024 students. A larger class is turned away, and the lesson does not start, because a class is only placed when every one of its students can be seated at once.</li>
+        <li>A school holds at most 1,024 students at once. That is 32 rows, and it is a hardware limit: the four teachers keep track of 8 rows each, and every seated row keeps its desks in the school the whole time. Newer GPUs seat more (64 rows on an A100).</li>
+        <li>A school holds at most 16 classes at once. This program’s classes have 256 students, so four classes fill the school before the sixteenth room is needed. Smaller classes would run into the 16-room limit first.</li>
+        <li>Four teachers call four rows per cycle. One class of 256 already has eight rows, so all four teachers can be calling inside a single class.</li>
+        <li>A school has 65,536 desk slots (registers) and up to 64 KB of whiteboard (shared memory). A kernel whose students need more than 64 slots each, or whose classes need a large board, fits fewer classes before the 1,024-student limit is reached. This add needs only a few slots per student and no board, so the student limit is the one that binds.</li>
+        <li>The launch still holds 3,907 classes. At the start, 160 are inside the schools, 40 schools times 4, and 3,747 wait at the district office.</li>
+      </ol>
+      <p>These ceilings count students in the building. They do not count the road to the storeroom. A row that reads 32 consecutive ints asks for one 128-byte parcel, and this add needs three per row: one from dev_a, one from dev_b, and one back to dev_c. Every teacher can send requests, but all 40 schools share one road, 256 bits wide and about 320 GB/s. For this add the road is the limit, not the teachers: they spend most of the lesson with nobody ready to call.</p>
+    </section>
+  </div>
+
+  <!-- ========================= TAB 2: LAUNCH & PLACEMENT ========================= -->
+  <div id="launch" hidden>
+    <h1>Who decides, and what “free” means.</h1>
+    <div class="qa">
+      <section>
+        <h3>Do I choose the class size and the number of classes?</h3>
+        <p><b>Yes, both.</b> They are the two numbers inside the triple angle brackets.</p>
+<pre>int threads = 256;                          // class size: you choose it
+int blocks  = (size + threads - 1) / threads; // number of classes: you compute it
+vectorAdd&lt;&lt;&lt;blocks, threads&gt;&gt;&gt;(dev_c, dev_a, dev_b, size);</pre>
+        <p>The class size is a design choice, usually a multiple of 32 between 128 and 512. The number of classes follows from the data: enough classes that <code>blocks × threads ≥ size</code>. For a million elements that is 3,907 classes and 1,000,192 students. The 192 extra students fail <code>if (i &lt; size)</code> and sit out.</p>
+        <p>The hardware chooses <b>neither</b> number. It only decides <b>where</b> and <b>when</b> each class runs.</p>
+      </section>
+      <section>
+        <h3>Does the office look for a free class in a school?</h3>
+        <p><b>The other way round.</b> The class is what waits. The school is what has room. The office keeps a queue of classes that have not started yet (all 3,907 at launch). Whenever a school has room for <b>one more whole class</b>, the office sends it the next one in the queue.</p>
+        <p>“Room” means four checks, and all four must pass:</p>
+        <ol class="checks">
+          <li><b>Classroom:</b> fewer than 16 classes already in the school.</li>
+          <li><b>Seats:</b> at most 1,024 students, counted in whole rows of 32 (32 warps).</li>
+          <li><b>Desks:</b> 65,536 registers, shared by everyone in the school.</li>
+          <li><b>Board:</b> 64 KB of shared memory.</li>
+        </ol>
+        <p>A class is never split across schools and never moved. It keeps its seats, desks and board until its <b>last</b> student finishes. Then all four come back at once, and the office can send in the next class. Nothing is booked in advance: which school runs class 2,000 depends on which school has room first.</p>
+      </section>
+      <section class="wide">
+        <h3>How many classes does a school have?</h3>
+        <p>A school does not own any classes. It has <b>room</b> for some, and the answer depends on which number you mean:</p>
+        <table class="cmp">
+          <thead><tr><th>Question</th><th>Answer</th><th>Why</th></tr></thead>
+          <tbody>
+            <tr><th>How many <b>can</b> it hold at once?</th><td><b>at most 16</b></td><td>A T4 SM has 16 block slots (classrooms). That is a hardware ceiling.</td></tr>
+            <tr><th>How many does it hold in <b>this</b> program?</th><td><b>4</b></td><td>A class of 256 students is 8 rows. A school seats at most 32 rows, and 32 ÷ 8 = 4. The seats run out long before the classrooms do.</td></tr>
+            <tr><th>How many <b>pass through</b> it over the launch?</th><td><b>about 98</b></td><td>3,907 classes ÷ 40 schools. Whenever one of its 4 finishes, the office sends in the next.</td></tr>
+          </tbody>
+        </table>
+        <p>How many fit at once depends on the class size you choose:</p>
+        <table class="cmp">
+          <thead><tr><th>Students per class</th><th>Rows per class</th><th>Classes at once</th><th>What runs out</th></tr></thead>
+          <tbody>
+            <tr><td>32</td><td>1</td><td>16</td><td>classrooms (only 16 of 32 rows used)</td></tr>
+            <tr><td>64</td><td>2</td><td>16</td><td>both at once</td></tr>
+            <tr><td>128</td><td>4</td><td>8</td><td>seats</td></tr>
+            <tr><th>256</th><th>8</th><th>4</th><th>seats (this program)</th></tr>
+            <tr><td>512</td><td>16</td><td>2</td><td>seats</td></tr>
+            <tr><td>1,024</td><td>32</td><td>1</td><td>seats</td></tr>
+          </tbody>
+        </table>
+        <p>This assumes a light kernel like vector add. If each student needs many desk slots (registers) or each class a big whiteboard (shared memory), fewer classes fit. Try it below.</p>
+      </section>
+      <section>
+        <h3>Why at most 32 rows? Where is that in the chip?</h3>
+        <p><b>It is a hardware limit.</b> A T4 SM (compute capability 7.5) can have at most <b>32 resident warps</b>, which is 1,024 threads. The 32 rows are the four warp schedulers (teachers), each keeping track of up to 8 warps: 4 × 8 = 32.</p>
+        <p>Each seated row permanently holds a place in its teacher’s list (where it is in the program, whether it is ready or waiting) and <b>all of its registers</b>, on chip, for as long as it lives there.</p>
+        <p>That is why the number is fixed. A GPU never saves a waiting warp’s state to memory, the way a CPU does when it switches threads. Every seated warp keeps everything on chip, so a teacher can skip a waiting row and call another one in the very next cycle at no cost. The price is that the chip only has places for a fixed number of rows.</p>
+        <table class="cmp">
+          <thead><tr><th>GPU</th><th>Rows (warps) per SM</th><th>Students (threads) per SM</th></tr></thead>
+          <tbody>
+            <tr><td>T4 (Turing)</td><td>32</td><td>1,024</td></tr>
+            <tr><td>V100, A100</td><td>64</td><td>2,048</td></tr>
+            <tr><td>RTX 40xx (Ada)</td><td>48</td><td>1,536</td></tr>
+          </tbody>
+        </table>
+        <p>So “4 classes per school” is specific to the T4. On an A100 the same program fits 8.</p>
+      </section>
+      <section>
+        <h3>Must every student be seated before the class starts?</h3>
+        <p><b>Yes, all or nothing.</b> The office places a class only when the school has room for <b>every</b> student in it at once: all its rows, all its desk slots and all its whiteboard. A class is never partly placed, never split across two schools, and never moved once it is seated.</p>
+        <p>The reason is <code>__syncthreads()</code>. It means “nobody goes on until everyone in the class reaches this line.” If half the class were still waiting outside, the seated half would wait for them forever. The whiteboard has the same problem: it must exist for the whole class, inside one school.</p>
+        <p>This is also why a class of more than 1,024 students cannot launch on a T4: there is no school it could ever be fully seated in.</p>
+      </section>
+      <section class="wide">
+        <h3>Can classes have different sizes, like a physics class and a math class?</h3>
+        <p><b>Within one launch: no.</b> Every class in a launch is the same size. <code>&lt;&lt;&lt;3907, 256&gt;&gt;&gt;</code> means 3,907 classes of exactly 256 students. Even the short last class is 256 students; 192 of them fail <code>if (i &lt; size)</code> and sit idle.</p>
+        <p><b>Across different kernels: yes.</b> Think of each <b>kernel as a subject</b>. A physics kernel might use classes of 128 students that each need many desk slots and 16 KB of whiteboard. A math kernel might use classes of 512 with few desk slots and no whiteboard. Launched in <b>different CUDA streams</b>, they can run at the same time, and one school can hold a physics class and a math class side by side. The office uses the same four checks, adding up what is already seated:</p>
+<pre>Already seated:     physics 128 students (4 rows) + math 512 students (16 rows) = 20 of 32 rows
+Next math class?    needs 16 rows → 20 + 16 = 36 &gt; 32 → does not fit here
+Next physics class? needs  4 rows → 20 +  4 = 24 ≤ 32 → fits, if desks and board also allow</pre>
+        <p>Kernels launched in the <b>same</b> stream run one after another instead: physics finishes completely before math starts.</p>
+        <p class="sumline"><b>Subject (kernel)</b> = the lesson plan; you choose its class size. <b>Launch</b> = all the classes of that subject, all the same size. <b>School (SM)</b> = takes any mix of classes from any subjects, as long as the four totals stay under the limits.</p>
+      </section>
+      <section class="wide">
+        <h3>Can two classes share the same whiteboard?</h3>
+        <p><b>Not on a T4.</b> The whiteboard is <b>physically the school’s</b>, but each piece of it <b>belongs to exactly one class</b>.</p>
+        <table class="cmp">
+          <tbody>
+            <tr><th>Physically: the school (SM)</th><td>Each T4 SM has one block of fast on-chip memory, and up to 64 KB of it serves as shared memory. It sits in the school, next to the desks (registers).</td></tr>
+            <tr><th>Logically: the class (block)</th><td>When a class is seated, the office cuts out a section of that board just for it, as large as the kernel asked for. That is the fourth “room” check. Only that class’s students can read or write its section.</td></tr>
+          </tbody>
+        </table>
+        <p>Picture one long whiteboard wall in the school, split into private sections, one per seated class. Physics class 1 cannot see math class 7’s section, even though both are on the same wall in the same school.</p>
+        <ul class="checks">
+          <li><b>Created when the class is seated.</b> The section belongs to the class from that moment.</li>
+          <li><b>Handed back when the class leaves.</b> The school can give it to the next class. It is not wiped, so the next class may find old chalk there and must write before it reads.</li>
+          <li><b>Never borrowed.</b> No class can reach another class’s section, even within one school.</li>
+        </ul>
+        <p><b>If two classes need to share data</b>, they must go through the <b>storeroom (global memory)</b>, which every class can reach. One class writes and another reads, usually in a <b>separate kernel launch</b>, because classes cannot wait for each other inside one launch. Or they update a shared total with <b>atomic operations</b> such as <code>atomicAdd</code>. Either way it is much slower than the whiteboard.</p>
+        <p class="sumline"><b>Newer GPUs only:</b> Hopper (H100, compute capability 9.0) adds <b>thread block clusters</b>. Classes grouped into one cluster are seated in neighbouring schools at the same time and <b>can</b> read and write each other’s sections (distributed shared memory). The T4 has nothing like this: one section, one class.</p>
+      </section>
+      <section class="wide">
+        <h3>Two schedulers, two different jobs</h3>
+        <table class="cmp">
+          <thead><tr><th></th><th>Block scheduler · district office</th><th>Warp scheduler · teacher</th></tr></thead>
+          <tbody>
+            <tr><th>Decides</th><td>which SM a block goes to</td><td>which ready warp runs its next instruction</td></tr>
+            <tr><th>How often</th><td>once per block, when a block is placed</td><td>every clock cycle</td></tr>
+            <tr><th>Looks at</th><td>the four free resources on each SM</td><td>which warps have their data ready</td></tr>
+            <tr><th>How many</th><td>one for the whole GPU</td><td>4 per SM, 160 on the T4</td></tr>
+            <tr><th>Your influence</th><td>block size, registers, shared memory</td><td>how many warps you give it to choose from</td></tr>
+          </tbody>
+        </table>
+        <p>Most confusion comes from mixing these two up. The office <b>places</b> classes and then forgets about them. The teachers <b>run</b> whatever is already placed.</p>
+      </section>
+      <section class="wide">
+        <h3>Checking your understanding: the whole launch in one paragraph</h3>
+        <blockquote class="quote">“So the programmer defines the class size (number of threads) and the number of classes (thread blocks). The kernel is sent to the GPU scheduler (district manager) along with these numbers. The district manager will seek a school to host classes which are queued. The classes are pretty much the same in nature as far as the scheduler can tell. All threads/students in the class need to be seated. The number of seats in a school is predefined as well as the number of teachers (warp schedulers) and the max number of classes.”</blockquote>
+        <p><b>Yes, that is right.</b> Three refinements make it complete.</p>
+        <h4>1. The district manager gets more than two numbers</h4>
+        <p>With the launch it also gets <b>what each class needs</b>:</p>
+        <ul class="checks">
+          <li><b>Desks per student (registers):</b> chosen by the compiler when it builds the kernel, not by you directly. The <code>-Xptxas -v</code> compiler flag shows the count.</li>
+          <li><b>Board space per class (shared memory):</b> fixed in the kernel code, plus an optional third launch number: <code>&lt;&lt;&lt;blocks, threads, sharedBytes&gt;&gt;&gt;</code>.</li>
+        </ul>
+        <p>The manager needs these to decide whether a class fits.</p>
+        <h4>2. Within one launch, the classes are exactly the same, not just “pretty much”</h4>
+        <p>Same size, same desks per student, same board space. To the manager they are interchangeable. Only two things differ:</p>
+        <ul class="checks">
+          <li><b>which data each class works on</b>, through its class number <code>blockIdx.x</code>;</li>
+          <li><b>how long each one takes</b>, which the manager does not know in advance.</li>
+        </ul>
+        <h4>3. A school has five fixed limits, not three</h4>
+        <p>The three named above, plus two shared budgets:</p>
+        <table class="cmp">
+          <thead><tr><th>Fixed per T4 school (SM)</th><th>Limit</th></tr></thead>
+          <tbody>
+            <tr><th>Max classes</th><td>16</td></tr>
+            <tr><th>Seats</th><td>1,024 students = 32 rows</td></tr>
+            <tr><th>Teachers</th><td>4 (each looks after up to 8 rows)</td></tr>
+            <tr><th>Desks (registers)</th><td>65,536, shared by everyone seated</td></tr>
+            <tr><th>Board space (shared memory)</th><td>64 KB, split into private sections</td></tr>
+          </tbody>
+        </table>
+        <p>These are hardware facts and change between GPU generations. A class is seated only when its seats, desks and board space <b>all</b> fit and there is a free class slot.</p>
+        <h4>One consequence worth keeping</h4>
+        <p>You choose <b>how many</b> classes there are and <b>how big</b> they are, but not <b>where</b> or <b>in what order</b> they run. So no class may depend on another class finishing first inside the same launch. If one class needs another’s result, that needs a second launch.</p>
+        <p class="sumline">In one line: <b>you write the lesson plan and set the class size and count, the manager seats whole classes wherever they fit, and the teachers keep the seated rows busy.</b></p>
+      </section>
+    </div>
+
+    <h2 class="tryhead">Try it</h2>
+    <p class="tryintro">Change the class size or how much each student needs, and watch which check runs out first. Then step the office through the launch. Click any SM to see its four checks.</p>
+    <div class="vocab" id="vocab">
+      <span>Words:</span>
+      <button type="button" data-vocab="plain">Plain CUDA</button>
+      <button type="button" data-vocab="school" class="on">School</button>
+    </div>
+    <div class="controls">
+      <label>Elements <code>size</code>
+        <select id="c-n">
+          <option value="1000000">1,000,000</option>
+          <option value="100000" selected>100,000</option>
+          <option value="20000">20,000</option>
+        </select>
+      </label>
+      <label>Threads per block
+        <select id="c-bs">
+          <option>32</option><option>64</option><option>100</option><option>128</option><option>192</option>
+          <option selected>256</option><option>384</option><option>512</option><option>768</option><option>1024</option><option>1056</option>
+        </select>
+      </label>
+      <label>Registers per thread
+        <select id="c-reg">
+          <option>16</option><option selected>24</option><option>32</option><option>48</option><option>64</option><option>96</option><option>128</option><option>255</option>
+        </select>
+      </label>
+      <label>Shared memory per block
+        <select id="c-smem">
+          <option value="0" selected>0 KB</option><option value="4096">4 KB</option><option value="8192">8 KB</option>
+          <option value="16384">16 KB</option><option value="24576">24 KB</option><option value="32768">32 KB</option><option value="49152">48 KB</option>
+        </select>
+      </label>
+    </div>
+    <div class="launchline" id="ll"></div>
+    <div class="fit" id="fit"></div>
+    <div class="simstage">
+      <div class="simhead">
+        <span id="simstats"></span>
+        <span class="simbtns">
+          <button type="button" id="sim-step" class="cycle">Step</button>
+          <button type="button" id="sim-run" class="cycle">Run</button>
+          <button type="button" id="sim-end" class="cycle">To end</button>
+          <button type="button" id="sim-reset" class="cycle">Reset</button>
+        </span>
+      </div>
+      <p class="simnote" id="simnote"></p>
+      <div class="simbody">
+        <div class="smgrid" id="smgrid"></div>
+        <aside class="inspector" id="inspector"></aside>
+      </div>
+    </div>
+    <p class="note2">In each SM, every square is one of its 32 warp slots and each colour is one block. A gold outline means the office placed that block on this step. Blocks here finish after 9–14 steps, chosen at random. Real vector-add blocks take roughly equal time, but small differences in memory traffic still change the order in which SMs free up.</p>
+
+    <div class="bridge">
+      <p><strong>Next step in the path:</strong> step inside one classroom to see how shared memory (“the whiteboard”) speeds up matrix multiplication — and why both <code>__syncthreads()</code> waits are required.</p>
+      <button type="button" data-go-tab="class">Open 3. One class →</button>
+    </div>
+  </div>
+
+  <!-- ========================= TAB 3: ONE CLASS ========================= -->
+  <div id="room" hidden>
+    <h1>One class, one board.</h1>
+    <p class="lede">Same class shape as naive matrix multiplication, same answer. The difference is the whiteboard: the class carries one strip of <code>A</code> and <code>B</code> onto its board, waits, multiplies from the board, waits again, and moves to the next strip.</p>
+
+    <div class="compare">
+      <div class="compare-card">
+        <b>Without whiteboard · matmul_naive</b>
+        <p>Each student fetches every factor straight from the storeroom: <strong>256 reads</strong> in this 4×4 room (and <strong>524,288 reads per class</strong> at 16×16).</p>
+      </div>
+      <div class="compare-card good">
+        <b>With whiteboard · matmul_tiled</b>
+        <p>Each student carries 1 <code>A</code> and 1 <code>B</code> per strip onto the board, then classmates reuse them: <strong>64 reads</strong> here (<strong>4× fewer</strong>), and <strong>16× fewer</strong> at 16×16 (32,768 vs 524,288).</p>
+      </div>
+    </div>
+
+    <div class="knob-bar">
+      <div class="knob-group">
+        <span class="knob-label">Synchronization experiment:</span>
+        <button type="button" class="knob-btn on" id="sync-safe">Safe (Wait &amp; Done barriers)</button>
+        <button type="button" class="knob-btn warn" id="sync-break">Break it: remove Done (__syncthreads)</button>
+      </div>
+      <div class="knob-meta" id="sync-meta"></div>
+    </div>
+
+    <div class="rail" id="room-rail"></div>
+    <div class="caption">
+      <h2 id="room-title"></h2>
+      <p id="room-body" aria-live="polite"></p>
+      <p class="formula" id="room-formula"></p>
+    </div>
+    <div id="class-pic"></div>
+    <div class="nav">
+      <button type="button" id="room-prev">Back</button>
+      <button type="button" id="room-next" class="primary">Next</button>
+      <button type="button" id="room-play">Play</button>
+      <span class="hint">click a student · ← →</span>
+    </div>
+
+    <div class="bridge">
+      <p><strong>Next step in the path:</strong> how 1D and 2D name tags map students to data — and the two hardware traps (uncoalesced reads &amp; warp divergence) that follow directly from how rows line up.</p>
+      <button type="button" data-go-tab="tags">Open 4. Name tags &amp; traps →</button>
+    </div>
+  </div>
+
+  <!-- ========================= TAB 4: NAME TAGS & TRAPS ========================= -->
+  <div id="tags" hidden>
+    <h1>Name tags, the road, and the row.</h1>
+    <p class="lede">How 1D and 2D thread/block indices map students onto lists and matrices — followed by interactive labs for the two traps that slow real CUDA kernels down.</p>
+
+    <div class="qa">
+      <section class="wide">
+        <h3>Vector addition: 1D name tags</h3>
+        <p>Start with the simple case. In vector addition the job is a <b>line</b>, not a wall: one long list of a million numbers. So one number per tag is enough.</p>
+        <h4>The picture: a long fence</h4>
+        <p>Picture the answer list <code>c</code> as a fence of 1,000,000 posts that the district has to paint:</p>
+        <ul class="checks">
+          <li>The fence is cut into <b>stretches of 256 posts</b>.</li>
+          <li>Each <b>class</b> gets one stretch. The class tag <code>blockIdx.x</code> says which.</li>
+          <li>Each <b>student</b> in that class paints one post in the stretch. The student tag <code>threadIdx.x</code> (0–255) says which.</li>
+        </ul>
+<pre>posts:    0 … 255 | 256 … 511 | 512 … 767 | … | 999,936 … 1,000,191
+class:       0    |     1     |     2     | … |       3906
+                                                (only 64 posts exist)</pre>
+        <h4>A tiny example</h4>
+        <p>Student <b>70</b> in class <b>2</b> paints:</p>
+<pre>i = bx·256 + tx = 2·256 + 70 = 582     →  c[582] = 582 + 1,164 = 1,746</pre>
+        <p>Student <b>70</b> in the last class, <b>3906</b>:</p>
+<pre>i = bx·256 + tx = 3906·256 + 70 = 1,000,006  ≥  1,000,000   →  sits out</pre>
+        <p>The last stretch has only 64 real posts, so students 64–255 of class 3906 fail <code>if (i &lt; size)</code> and do nothing.</p>
+        <h4>The kernel</h4>
+<pre>__global__ void vectorAdd(int* c, const int* a,
+                          const int* b, int size) {
+  // 1D name tags
+  int bx = blockIdx.x;    // which stretch of the fence (class)
+  int tx = threadIdx.x;   // which post in that stretch (student)
+
+  int i = bx * blockDim.x + tx;   // blockDim.x = 256, the class size
+
+  if (i &lt; size)                   // students past the end sit out
+    c[i] = a[i] + b[i];
+}
+
+// launch: 1D class of 256, 1D queue of classes
+int threads = 256;
+int blocks  = (size + threads - 1) / threads;   // 3,907 for a million
+vectorAdd&lt;&lt;&lt;blocks, threads&gt;&gt;&gt;(dev_c, dev_a, dev_b, size);</pre>
+        <p>The one index line, <code>i = blockIdx.x * blockDim.x + threadIdx.x</code>, means <b>“which stretch is my class’s” + “which post am I in it.”</b> It is the 1D version of the two lines in the matrix kernel below.</p>
+        <h4>How the rows of 32 line up</h4>
+        <p>The teachers group students 0–31, 32–63, … into rows. Student 70 is in <b>row 2, lane 6</b>. Neighbours in a row have neighbouring <code>i</code>, so a row of 32 reads 32 consecutive ints from <code>a</code>: one 128-byte parcel. The same goes for <code>b</code> and for the write to <code>c</code>.</p>
+        <h4>Side by side with the matrix case</h4>
+        <table class="cmp">
+          <thead><tr><th></th><th>Vector addition (1D)</th><th>Matrix multiply (2D)</th></tr></thead>
+          <tbody>
+            <tr><th>Shape of the job</th><td>a line: a fence of posts</td><td>a grid: a mosaic wall</td></tr>
+            <tr><th>Class tag</th><td><code>blockIdx.x</code>: which stretch</td><td><code>(blockIdx.x, blockIdx.y)</code>: which square</td></tr>
+            <tr><th>Student tag</th><td><code>threadIdx.x</code>: which post</td><td><code>(threadIdx.x, threadIdx.y)</code>: which tile</td></tr>
+            <tr><th>Index</th><td><code>i = bx·256 + tx</code></td><td><code>row = by·16 + ty</code><br><code>col = bx·16 + tx</code></td></tr>
+            <tr><th>Launch</th><td><code>&lt;&lt;&lt;3907, 256&gt;&gt;&gt;</code></td><td><code>&lt;&lt;&lt;dim3(sq, sq), dim3(16, 16)&gt;&gt;&gt;</code></td></tr>
+            <tr><th>Students past the end</th><td><code>if (i &lt; size)</code></td><td><code>if (row &lt; N &amp;&amp; col &lt; N)</code></td></tr>
+            <tr><th>Students per class</th><td>256</td><td>16 × 16 = 256</td></tr>
+          </tbody>
+        </table>
+        <p>Both classes are 256 students in 8 rows of 32. The school cannot tell them apart. Only the tags differ.</p>
+      </section>
+
+      <section class="wide">
+        <h3>2D thread and block sizes: just name tags</h3>
+        <blockquote class="quote">“In the matrix multiplication example, there is 2-dimensional thread and block size assignment … how does that work?”</blockquote>
+        <h4>Two ways to give students name tags</h4>
+        <p>A class of 256 students can have its name tags written two ways:</p>
+        <ul class="checks">
+          <li><b>1D:</b> a number, <code>0, 1, 2 … 255</code>, like a queue ticket.</li>
+          <li><b>2D:</b> a seat, <code>(row 0–15, seat 0–15)</code>, like a cinema ticket: “row 3, seat 7”.</li>
+        </ul>
+        <p><b>It is the same 256 students either way.</b> The school seats them the same way and the teachers call them the same way. Only what is written on the tag changes.</p>
+        <h4>Why use cinema tickets for matrix multiply?</h4>
+        <p>Because the job is a <b>grid</b>. Picture the answer matrix C as a <b>mosaic wall</b> that the whole district has to paint:</p>
+        <ul class="checks">
+          <li>The wall is cut into <b>squares of 16 × 16 tiles</b>.</li>
+          <li>Each <b>class</b> gets one square. The class tag says which: <code>(square column bx, square row by)</code>.</li>
+          <li>Each <b>student</b> in that class paints one tile inside the square. The student’s cinema ticket says which: <code>(tx, ty)</code>.</li>
+        </ul>
+        <h4>A tiny example</h4>
+        <p>Take a 32 × 32 wall. That is 2 × 2 = 4 squares, so 4 classes of 16 × 16 students:</p>
+<pre>          bx = 0        bx = 1
+by = 0  [ class A ]  [ class B ]
+by = 1  [ class C ]  [ class D ]</pre>
+        <p>A student in <b>class B</b> with ticket <b>(tx = 7, ty = 3)</b> paints:</p>
+<pre>row = by·16 + ty = 0·16 + 3 = 3
+col = bx·16 + tx = 1·16 + 7 = 23     →  C[3][23]</pre>
+        <p>That is all the two lines of index code do: <b>“which square is my class’s” + “which tile am I in it.”</b></p>
+        <h4>What 2D does <i>not</i> change</h4>
+        <ul class="checks">
+          <li>The class is still 256 students that must all be seated.</li>
+          <li>It still forms 8 rows of 32 for the teachers.</li>
+          <li>The district manager still sees one queue of identical classes.</li>
+        </ul>
+        <h4>The same kernel, written both ways</h4>
+        <p>These two kernels compute the same C and run identically on the hardware: the same students end up in the same rows of 32, and the same classes paint the same squares. Only the top few lines differ, where the name tags are read. (This is the simple version without the whiteboard; the tiled kernel in “One class” finds <code>row</code> and <code>col</code> in exactly the same way.)</p>
+        <div class="codepair">
+          <div><p class="codehead">2D tags</p><pre>__global__ void matMul2D(const float* A, const float* B,
+                         float* C, int N) {
+  // 2D name tags: handed to you
+  int tx = threadIdx.x;   // seat in the class
+  int ty = threadIdx.y;   // desk row in the class
+  int bx = blockIdx.x;    // square column on the wall
+  int by = blockIdx.y;    // square row on the wall
+
+  int row = by * 16 + ty;
+  int col = bx * 16 + tx;
+
+  if (row &lt; N &amp;&amp; col &lt; N) {
+    float sum = 0.0f;
+    for (int k = 0; k &lt; N; k++)
+      sum += A[row * N + k] * B[k * N + col];
+    C[row * N + col] = sum;
+  }
+}
+
+// launch: 2D class, 2D wall of classes
+int squares = (N + 15) / 16;
+dim3 threads(16, 16);
+dim3 blocks(squares, squares);
+matMul2D&lt;&lt;&lt;blocks, threads&gt;&gt;&gt;(A, B, C, N);</pre></div>
+          <div><p class="codehead">1D tags</p><pre>__global__ void matMul1D(const float* A, const float* B,
+                         float* C, int N) {
+  // 1D name tags: you do the math
+  int tx = threadIdx.x % 16;          // seat
+  int ty = threadIdx.x / 16;          // desk row
+  int squares = (N + 15) / 16;
+  int bx = blockIdx.x % squares;      // square column
+  int by = blockIdx.x / squares;      // square row
+
+  int row = by * 16 + ty;
+  int col = bx * 16 + tx;
+
+  if (row &lt; N &amp;&amp; col &lt; N) {
+    float sum = 0.0f;
+    for (int k = 0; k &lt; N; k++)
+      sum += A[row * N + k] * B[k * N + col];
+    C[row * N + col] = sum;
+  }
+}
+
+// launch: 1D class of 256, 1D queue of classes
+int squares = (N + 15) / 16;
+matMul1D&lt;&lt;&lt;squares * squares, 256&gt;&gt;&gt;(A, B, C, N);</pre></div>
+        </div>
+        <h4>Follow-up: so it is just a convenience for the kernel to find the student ids?</h4>
+        <p><b>Yes, exactly.</b> 2D (or 3D) lets the kernel get a student’s position as <code>(tx, ty)</code> straight away, instead of computing it from one number:</p>
+<pre>// 2D tags: given to you
+int tx = threadIdx.x, ty = threadIdx.y;
+
+// 1D tags: same result, you do the math
+int tx = threadIdx.x % 16, ty = threadIdx.x / 16;</pre>
+        <p>Both run the same way on the hardware. The school, the seating, the teachers and the queue do not change at all.</p>
+        <p class="sumline"><b>One small thing to remember:</b> when the 256 students line up in rows of 32 for the teachers, <b>x counts first</b>. Students <code>(tx = 0…15, ty = 0)</code> and <code>(tx = 0…15, ty = 1)</code> form row 0, and so on. So use <code>x</code> for the direction you want neighbours to move along together, which in a matrix is usually the <b>columns</b>. That is the only place the choice of x versus y matters, and it only affects speed, not correctness — see Trap 1 below.</p>
+      </section>
+    </div>
+
+    <!-- TRAP 1: COALESCING -->
+    <section class="trap-card">
+      <div class="trap-head">
+        <h2>Trap 1: Uncoalesced reads on the storeroom road</h2>
+        <span>1 row (32 students) reading 32 ints (4 bytes each)</span>
+      </div>
+      <p class="trap-desc">Why does <code>x counts first</code> affect speed? The storeroom (GDDR6) never ships a single 4-byte int alone — its smallest parcel is a <strong>32-byte box (sector)</strong> holding 8 consecutive ints. Reading across a row is <code>stride = 1</code> (4 boxes, 100% used). Reading down a column spreads students apart so the storeroom ships mostly unused numbers.</p>
+      <div class="dark-knobs" id="stride-knobs">
+        <button type="button" class="on" data-stride="1">Stride 1 (coalesced)</button>
+        <button type="button" data-stride="2">Stride 2</button>
+        <button type="button" data-stride="4">Stride 4</button>
+        <button type="button" data-stride="8">Stride 8</button>
+        <button type="button" data-stride="32">Stride 32 (column read)</button>
+      </div>
+      <div id="coal-viz"></div>
+    </section>
+
+    <!-- TRAP 2: DIVERGENCE -->
+    <section class="trap-card">
+      <div class="trap-head">
+        <h2>Trap 2: Splitting a row (warp divergence)</h2>
+        <span>1 teacher · 1 row of 32 students · 1 command at a time</span>
+      </div>
+      <p class="trap-desc">Every student in a row hears one command from their teacher. If an <code>if / else</code> splits students inside the <em>same</em> row, the teacher runs the <code>if</code> students while masking the rest idle, then runs a <strong>second pass</strong> for the <code>else</code> students.</p>
+      <div class="dark-knobs" id="div-knobs">
+        <button type="button" class="on" data-div="even">Even / odd (lane % 2 == 0)</button>
+        <button type="button" data-div="half">Half &amp; half (lane &lt; 16)</button>
+        <button type="button" data-div="tail">Tail cutoff (size = 1,000,001)</button>
+        <button type="button" data-div="aligned">Row-aligned (warpId % 2 == 0)</button>
+      </div>
+      <div id="div-viz"></div>
+    </section>
+
+    <div class="bridge">
+      <p><strong>Final step:</strong> inspect, copy, or download the complete runnable <code>.cu</code> programs — or launch them on a free Google Colab T4.</p>
+      <button type="button" data-go-tab="code">Open 5. Source &amp; Colab →</button>
+    </div>
+  </div>
+
+  <!-- ========================= TAB 5: SOURCE & COLAB ========================= -->
+  <div id="code" hidden>
+    <h1>Runnable CUDA source &amp; T4 lab.</h1>
+    <p class="lede">Complete, full-file programs matching the school picture — error-checked with <code>CUDA_CHECK</code>, verified against exact results, and timed with <code>cudaEvent</code>. Copy, download, or run them on a free Google Colab T4.</p>
+
+    <div class="subtabs" id="src-tabs">
+      <button type="button" class="on" data-src="vec">vector_add.cu</button>
+      <button type="button" data-src="mm1">matrix_multiplication_1.cu (naive)</button>
+      <button type="button" data-src="mm2">matrix_multiplication_2_fast.cu (tiled)</button>
+    </div>
+
+    <div id="src-view"></div>
+
+    <div class="bridge" style="margin-top:18px;">
+      <p><strong>No NVIDIA GPU on your laptop?</strong> Walk through 1D index math on CPU with <code>python3 src/vector_add_cpu.py --size 10 --threads 4</code>, or run every experiment (including <code>-DSKIP_SYNC_B</code> and stride benchmarks) on a free Tesla T4 via <code>colab_t4_lab.ipynb</code>.</p>
+      <button type="button" data-go-tab="district">← Back to 1. The district</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ========================= TAB 1: THE DISTRICT ========================= */
+const teachers = ["A", "B", "C", "D"];
+const rooms = 4;
+function classAt(sm, place) { return sm * rooms + place + 2; }
+
+const steps = [
+  {
+    zoom: "chip", name: "Host", title: "The lists start on the CPU",
+    code: "for (int i = 0; i < 1000000; i++) { h_a[i] = i; h_b[i] = i * 2; }",
+    body: () => "One CPU thread fills a million numbers: a[i] = i and b[i] = 2·i. c is empty. The district has not started."
+  },
+  {
+    zoom: "chip", name: "Copy in", title: "The numbers are carried to the storeroom",
+    code: "cudaMemcpy(dev_a, h_a, bytes, cudaMemcpyHostToDevice);  // and dev_b",
+    body: () => "cudaMemcpy carries h_a and h_b into the T4’s GDDR6. They become dev_a and dev_b. dev_c is reserved and still empty."
+  },
+  {
+    zoom: "chip", name: "Launch", title: "The district office opens 3,907 classes",
+    code: "addKernel<<<3907, 256>>>(dev_c, dev_a, dev_b, 1000000);",
+    body: () => "Each school holds 4 classes of 256 students at once, so 160 classes enter the 40 schools immediately and 3,747 wait at the district office. Click any school to step inside."
+  },
+  {
+    zoom: "seats", name: "Rooms", title: "A classroom holds one class",
+    code: "// 1,024 students ÷ 256 per class = 4 classrooms in use (of 16)",
+    body: () => {
+      const b = classAt(state.sm, 0);
+      return `School ${state.sm} has four classrooms in use. The district office did not reserve class ${b} for this school ahead of time. A free classroom receives the next class, and that class stays until it is finished. This drawing is one possible moment. Click a classroom.`;
+    }
+  },
+  {
+    zoom: "block", name: "Rows", title: "A class forms rows of 32",
+    code: "int i = blockIdx.x * blockDim.x + threadIdx.x;",
+    body: () => {
+      const b = classAt(state.sm, state.seat);
+      return `Class ${b} is using classroom ${state.seat + 1} of school ${state.sm}. Its 256 students form 8 rows. A row is a warp: one command, heard together. A lane is one student in that row. Click a row.`;
+    }
+  },
+  {
+    zoom: "sched", name: "Teachers", title: "Four teachers for the whole school",
+    code: "// 4 warp schedulers share all 32 rows across the 4 classrooms",
+    body: () => {
+      const b = classAt(state.sm, 0);
+      return `The four warp schedulers are four teachers of this school. All four classrooms share them. Each teacher has 16 integer calculators and watches 8 rows, calling one ready row at a time. Press Next cycle to watch Teacher A skip class ${b}, row 0 while its numbers are on the way — then call it the moment they arrive.`;
+    }
+  },
+  {
+    zoom: "warp", name: "Load", title: "One row waits for its numbers",
+    code: "int a_val = a[i], b_val = b[i];  // two 128-byte coalesced loads",
+    body: () => {
+      const info = warpInfo(state.seat, state.warp);
+      return `Class ${info.block}, row ${info.warp}: students ${info.lo}–${info.hi}, indexes ${info.start}–${info.end}. The row needs two parcels of 32 ints, one from dev_a and one from dev_b. Each travels GDDR6 → L2 → L1 → the desks while Teacher ${teachers[info.sched]} calls a different row. Click a student.`;
+    }
+  },
+  {
+    zoom: "warp", name: "Add", title: "Same command, different problem",
+    code: "if (i < size) c[i] = a[i] + b[i];  // one 128-byte store back",
+    body: () => {
+      const v = values(state.lane);
+      return `The command is add your two numbers. Student ${v.thread} is lane ${state.lane} of this row and has index ${v.i}, so ${v.a} + ${v.b} = ${v.c}. All 32 students do that add. The 32 sums go back to dev_c as one 128-byte store.`;
+    }
+  },
+  {
+    zoom: "chip", name: "Copy out", title: "The result comes home",
+    code: "cudaMemcpy(h_c, dev_c, bytes, cudaMemcpyDeviceToHost);",
+    body: () => "After every class has finished, cudaMemcpy brings dev_c back to h_c. c[0] is 0. c[999999] is 2999997, which is 3 × 999999. The last class is short: only 64 of its 256 students have an index inside the lists."
+  }
+];
+
+const state = { step: 0, zoom: "chip", sm: 0, seat: 0, warp: 0, lane: 5, cycle: 0 };
+let timer = null;
+
+function warpInfo(place, warp) {
+  const block = classAt(state.sm, place);
+  const lo = warp * 32;
+  const start = block * 256 + lo;
+  return { seat: place, block, warp, lo, hi: lo + 31, start, end: start + 31, sched: (place * 8 + warp) % 4 };
+}
+function warpsFor(sched) {
+  const list = [];
+  for (let seat = 0; seat < rooms; seat++)
+    for (let warp = 0; warp < 8; warp++)
+      if ((seat * 8 + warp) % 4 === sched) list.push(warpInfo(seat, warp));
+  return list;
+}
+function teacherCycleState(sched, cyc) {
+  const list = warpsFor(sched);
+  const phase = cyc % 6;
+  const waitLeft = new Map();
+  let arrivedIdx = -1;
+  if (sched === 0) {
+    if (phase < 3) waitLeft.set(0, 3 - phase);
+    else if (phase === 3) arrivedIdx = 0;
+    else if (phase >= 4) waitLeft.set(1, 6 - phase);
+  } else if (sched === 1) {
+    if (phase >= 1 && phase <= 3) waitLeft.set(0, 4 - phase);
+    else if (phase === 4) arrivedIdx = 0;
+  }
+  let issuedIdx = arrivedIdx;
+  if (issuedIdx === -1) {
+    const ready = [];
+    for (let i = 0; i < list.length; i++) if (!waitLeft.has(i)) ready.push(i);
+    issuedIdx = ready[cyc % ready.length];
+  }
+  return { list, waitLeft, issuedIdx, arrivedIdx };
+}
+function values(lane) {
+  const info = warpInfo(state.seat, state.warp);
+  const thread = info.lo + lane;
+  const i = info.block * 256 + thread;
+  return { thread, i, a: i, b: i * 2, c: i * 3, info };
+}
+function bar(name, sub, full) {
+  return `<div class="bar ${full ? "full" : "empty"}"><b>${name}</b><span>${sub}</span></div>`;
+}
+function zoomMapHTML() {
+  const b = classAt(state.sm, state.seat);
+  const order = ["chip", "seats", "block", "sched", "warp"];
+  const curIdx = order.indexOf(state.zoom);
+  const nodes = [
+    { z: "chip", title: "1. District (T4)", sub: "40 schools · 160 active" },
+    { z: "seats", title: `2. School ${state.sm} (SM)`, sub: "4/16 rooms · 32 rows" },
+    { z: "block", title: `3. Class ${b} (block)`, sub: "256 students · 8 rows" },
+    { z: "sched", title: "4. Four teachers", sub: "4 warp schedulers" },
+    { z: "warp", title: `5. Row ${state.warp} (warp)`, sub: `32 seats · lane ${state.lane}` }
+  ];
+  return nodes.map((n, idx) => `<button type="button" class="znode ${idx === curIdx ? "active" : (idx < curIdx ? "ancestor" : "")}" data-zoom="${n.z}"><b>${n.title}</b><span>${n.sub}</span></button>`).join("");
+}
+function chipHTML() {
+  const s = state.step;
+  const hostDim = s >= 2 && s <= 7 ? " dim" : "";
+  const gpuDim = s === 0 ? " dim" : "";
+  const live = s >= 2 && s <= 7;
+  let sms = "";
+  for (let i = 0; i < 40; i++) {
+    sms += `<button type="button" class="sm${live ? " live" : ""}${s === 2 && i === 0 ? " hint" : ""}" data-sm="${i}">${i}${live ? "<small>4 cls</small>" : ""}</button>`;
+  }
+  const devIn = s >= 1, done = s >= 8;
+  const queue = live
+    ? `<span class="queue">district office · 160 active · ${3907 - 40 * rooms} classes waiting</span>`
+    : (done ? `<span class="queue">all 3,907 classes done</span>` : "<span></span>");
+  return `<div class="machine s${s}">
+    <section class="panel host${hostDim}">
+      <h2 class="panel-title">CPU memory</h2>
+      <div class="bars">${bar("h_a", "a[i] = i", true)}${bar("h_b", "b[i] = 2·i", true)}${bar("h_c", done ? "0 … 2999997" : "empty", done)}</div>
+    </section>
+    <div class="pcie" aria-hidden="true"><div class="track"></div><div class="parcel">${s === 1 ? "2 × 4 MB" : "4 MB"}</div><span class="pcie-label">PCIe</span></div>
+    <section class="panel gpu${gpuDim}">
+      <div class="gpuhead"><span>T4 · 40 schools (SMs)</span>${queue}</div>
+      <div class="sms">${sms}</div>
+      <div class="l2">L2 · shared by all 40 schools</div>
+      <div class="gddr">${bar("dev_a", "storeroom", devIn)}${bar("dev_b", "storeroom", devIn)}${bar("dev_c", done ? "answers" : "empty", done)}</div>
+    </section>
+  </div>`;
+}
+function seatsHTML() {
+  const rows = Array.from({ length: rooms }, (_, place) => {
+    const block = classAt(state.sm, place);
+    return `<button type="button" class="seat${place === state.seat ? " marked" : ""}" data-seat="${place}"><span>classroom ${place + 1}</span><b>class ${block} (block ${block})</b><em>256 students · 8 rows</em></button>`;
+  }).join("");
+  return `<div class="seats">
+    <div class="eq">school ${state.sm} (SM ${state.sm}) · 1,024 students ÷ 256 per class = 4 classrooms in use</div>
+    ${rows}
+    <div class="empty-rooms">classrooms 5–16 · empty (4 classes already hit the 1,024-student ceiling; try class size 32 in Launch &amp; placement to hit the 16-room limit)</div>
+    <p class="note">This list is one moment, not a plan written in advance. When the class in a room finishes, the office can send the next waiting class into that same room.</p>
+  </div>`;
+}
+function blockHTML() {
+  const block = classAt(state.sm, state.seat);
+  const rows = Array.from({ length: 8 }, (_, warp) => {
+    const info = warpInfo(state.seat, warp);
+    return `<button type="button" class="rowbtn" data-warp="${warp}"><span>row ${warp} (warp ${warp})</span><b>students ${info.lo}–${info.hi}</b><em>indexes ${info.start}–${info.end}</em></button>`;
+  }).join("");
+  return `<div class="rows">
+    <div class="eq">classroom ${state.seat + 1} · class ${block} · 256 students ÷ 32 = 8 rows</div>
+    ${rows}
+    <p class="note">Shared memory is the class whiteboard. This lesson leaves it blank. No student needs a neighbour’s number.</p>
+  </div>`;
+}
+function schedHTML() {
+  const cyc = state.cycle, phase = cyc % 6;
+  const t0 = teacherCycleState(0, cyc), hero = t0.list[0];
+  let bannerTxt = "", bannerCls = "sched-banner";
+  if (phase === 0) bannerTxt = `Cycle ${cyc} · Class ${hero.block}, row ${hero.warp} is waiting on the storeroom (3 cycles left). Teacher A skips it and calls class ${t0.list[t0.issuedIdx].block}, row ${t0.list[t0.issuedIdx].warp}.`;
+  else if (phase === 1) bannerTxt = `Cycle ${cyc} · 2 cycles left for class ${hero.block}, row ${hero.warp}; Teacher B’s first row now waits too. All 4 teachers stay busy.`;
+  else if (phase === 2) bannerTxt = `Cycle ${cyc} · 1 cycle left for class ${hero.block}, row ${hero.warp} as its parcels cross L2 and L1.`;
+  else if (phase === 3) { bannerCls = "sched-banner arrived"; bannerTxt = `Cycle ${cyc} · Parcels arrived! Teacher A immediately calls class ${hero.block}, row ${hero.warp} (green). Zero cycles wasted.`; }
+  else if (phase === 4) { bannerCls = "sched-banner arrived"; bannerTxt = `Cycle ${cyc} · Teacher B’s waiting row arrived and runs now, while Teacher A hides the wait for its next loading row.`; }
+  else bannerTxt = `Cycle ${cyc} · Continuous juggling across all 4 classrooms. Press Next cycle to watch another load stall and resolve.`;
+
+  const quarters = teachers.map((name, sched) => {
+    const ts = teacherCycleState(sched, cyc), call = ts.list[ts.issuedIdx];
+    const cells = ts.list.map((w, idx) => {
+      const waitN = ts.waitLeft.get(idx);
+      const cls = waitN ? "wait" : (idx === ts.arrivedIdx ? "arrived" : (idx === ts.issuedIdx ? "issue" : ""));
+      const label = waitN ? `wait ${waitN}` : (idx === ts.arrivedIdx ? `${w.block}/${w.warp} ✓` : `${w.block}/${w.warp}`);
+      return `<button type="button" class="wcell ${cls}" data-seat="${w.seat}" data-warp="${w.warp}" title="class ${w.block} row ${w.warp}">${label}</button>`;
+    }).join("");
+    const status = ts.arrivedIdx !== -1
+      ? `<p style="color:#8fceb0">arrived! calls ${call.block}/${call.warp}</p>`
+      : (ts.waitLeft.size ? `<p>skips waiting · calls ${call.block}/${call.warp}</p>` : `<p>${ts.list.length} rows, all ready</p>`);
+    return `<section class="quarter"><h3>Teacher ${name}</h3><p>calls class ${call.block} · row ${call.warp}</p>${status}<div class="wgrid">${cells}</div></section>`;
+  }).join("");
+  return `<div>
+    <div class="gpuhead">
+      <span>one school, four teachers · gold is the row being called</span>
+      <div style="display:flex;gap:6px;"><button type="button" class="cycle" data-cycle="1">Next cycle → (${cyc + 1})</button><button type="button" class="cycle ghost" data-cycle="reset">Reset</button></div>
+    </div>
+    <div class="${bannerCls}">${bannerTxt}</div>
+    <div class="quarters">${quarters}</div>
+    <div class="legend">
+      <span><i class="swatch" style="background:var(--gold)"></i>called this cycle</span>
+      <span><i class="swatch" style="background:#4a3525;border:1px dashed var(--gold)"></i>waiting on storeroom</span>
+      <span><i class="swatch" style="background:var(--green)"></i>just arrived &amp; called</span>
+      <span><i class="swatch" style="background:#2a5342"></i>ready</span>
+    </div>
+    <p class="note" style="margin-top:8px">A row is 32 students. Each teacher has 16 integer calculators, so those calculators spend two beats on the one row just called. On the second beat the teacher can already call another row, as long as that row needs a different unit. The floating-point calculators sit beside them. This add uses the integer ones.</p>
+  </div>`;
+}
+function warpHTML() {
+  const v = values(state.lane), info = v.info;
+  let lanes = "";
+  for (let lane = 0; lane < 32; lane++) lanes += `<button type="button" class="lane${lane === state.lane ? " on" : ""}" data-lane="${lane}">${lane}</button>`;
+  const loading = state.step === 6, adding = state.step >= 7;
+  return `<div>
+    <div class="gpuhead"><span>class ${info.block} · row ${info.warp} · teacher ${teachers[info.sched]}</span><span>students ${info.lo}–${info.hi}</span></div>
+    <div class="lanes">${lanes}</div>
+    <div class="readout">Student <b>${v.thread}</b> · lane ${state.lane} of this row · index ${v.i}<br>
+      ${adding ? `${v.a} + ${v.b} = <b>${v.c}</b>` : `a = ${v.a} · b = ${v.b} · still on the way`}</div>
+    <div class="stack">
+      ${loading ? `<div class="packet">2 × 128 B</div>` : ""}
+      ${adding ? `<div class="packet down">128 B store</div>` : ""}
+      <div class="layer ${adding ? "hot" : ""}">Desks (registers) <span>${adding ? `${v.a} + ${v.b} = ${v.c}` : "waiting for the two numbers"}</span></div>
+      <div class="layer">L1 <span>this school’s shelf</span></div>
+      <div class="layer">L2 <span>shared by all 40 schools</span></div>
+      <div class="layer gddr ${loading || adding ? "hot" : ""}">Storeroom GDDR6 <span>${adding ? `dev_c[${info.start}…${info.end}] ← 32 sums` : `dev_a and dev_b [${info.start}…${info.end}]`}</span></div>
+    </div>
+  </div>`;
+}
+function picture() {
+  if (state.zoom === "chip") return chipHTML();
+  if (state.zoom === "seats") return seatsHTML();
+  if (state.zoom === "block") return blockHTML();
+  if (state.zoom === "sched") return schedHTML();
+  return warpHTML();
+}
+let lastZoom = null;
+function render() {
+  const step = steps[state.step];
+  document.getElementById("title").textContent = step.title;
+  document.getElementById("body").textContent = step.body();
+  document.getElementById("code-line").textContent = step.code;
+  document.getElementById("rail").innerHTML = steps.map((s, i) => `<button type="button" class="${i === state.step ? "on" : (i < state.step ? "done" : "")}" data-step="${i}">${s.name}</button>`).join("");
+  document.getElementById("zoom-map").innerHTML = zoomMapHTML();
+  const picEl = document.getElementById("pic");
+  picEl.innerHTML = picture();
+  if (lastZoom !== state.zoom) { picEl.classList.remove("pic-anim"); void picEl.offsetWidth; picEl.classList.add("pic-anim"); lastZoom = state.zoom; }
+  document.getElementById("prev").disabled = state.step === 0;
+  document.getElementById("next").textContent = state.step === steps.length - 1 ? "Again" : "Next";
+}
+function stopPlay() { if (!timer) return; clearInterval(timer); timer = null; document.getElementById("play").textContent = "Play"; }
+function alignStepToZoom() {
+  if (state.zoom === "chip" && state.step >= 3 && state.step <= 7) state.step = 2;
+  else if (state.zoom === "seats") state.step = 3;
+  else if (state.zoom === "block") state.step = 4;
+  else if (state.zoom === "sched") state.step = 5;
+  else if (state.zoom === "warp" && (state.step < 6 || state.step > 7)) state.step = 6;
+}
+function go(n) {
+  state.step = Math.max(0, Math.min(steps.length - 1, n));
+  state.zoom = steps[state.step].zoom;
+  if (state.zoom === "sched") state.cycle = 0;
+  render();
+}
+document.getElementById("stage").addEventListener("click", (e) => {
+  const cycle = e.target.closest("[data-cycle]"), lane = e.target.closest("[data-lane]"), warp = e.target.closest("[data-warp]"), seat = e.target.closest("[data-seat]"), sm = e.target.closest("[data-sm]"), zoom = e.target.closest("[data-zoom]");
+  if (!cycle && !lane && !warp && !seat && !sm && !zoom) return;
+  stopPlay();
+  if (cycle) state.cycle = cycle.dataset.cycle === "reset" ? 0 : state.cycle + 1;
+  else if (lane) state.lane = Number(lane.dataset.lane);
+  else if (warp) { if (warp.dataset.seat !== undefined) state.seat = Number(warp.dataset.seat); state.warp = Number(warp.dataset.warp); state.lane = 5; state.zoom = "warp"; if (state.step < 6) state.step = 6; }
+  else if (seat) { state.seat = Number(seat.dataset.seat); state.zoom = "block"; state.step = 4; }
+  else if (sm) { state.sm = Number(sm.dataset.sm); state.zoom = "seats"; state.step = 3; }
+  else if (zoom) { state.zoom = zoom.dataset.zoom; alignStepToZoom(); }
+  render();
+});
+document.getElementById("rail").addEventListener("click", (e) => { const b = e.target.closest("[data-step]"); if (!b) return; stopPlay(); go(Number(b.dataset.step)); });
+document.getElementById("prev").addEventListener("click", () => { stopPlay(); go(state.step - 1); });
+document.getElementById("next").addEventListener("click", () => { stopPlay(); go(state.step === steps.length - 1 ? 0 : state.step + 1); });
+document.getElementById("play").addEventListener("click", () => {
+  if (timer) { stopPlay(); return; }
+  document.getElementById("play").textContent = "Pause";
+  timer = setInterval(() => { if (state.step >= steps.length - 1) { stopPlay(); return; } go(state.step + 1); }, 2800);
+});
+document.addEventListener("keydown", (e) => {
+  if (document.getElementById("tour").hidden) return;
+  if (e.key === "ArrowRight") { stopPlay(); go(state.step === steps.length - 1 ? 0 : state.step + 1); }
+  if (e.key === "ArrowLeft") { stopPlay(); go(state.step - 1); }
+  if (e.key === "Escape") { stopPlay(); const back = { warp: "sched", sched: "seats", block: "seats", seats: "chip" }; if (back[state.zoom]) { state.zoom = back[state.zoom]; alignStepToZoom(); render(); } }
+});
+render();
+
+/* ========================= TAB 2: LAUNCH & PLACEMENT ========================= */
+const LIM = { blocks: 16, warps: 32, regs: 65536, smem: 65536, threadsPerBlock: 1024, sms: 40 };
+const VOCAB = {
+  plain: { sm: "SM", sms: "SMs", block: "block", blocks: "blocks", warp: "warp", warps: "warps", thread: "thread", threads: "threads", office: "block scheduler", slot: "block slot", slots: "block slots", regs: "registers", smem: "shared memory", queue: "waiting" },
+  school: { sm: "school", sms: "schools", block: "class", blocks: "classes", warp: "row", warps: "rows", thread: "student", threads: "students", office: "district office", slot: "classroom", slots: "classrooms", regs: "desk slots (registers)", smem: "whiteboard (shared memory)", queue: "waiting at the office" }
+};
+let V = VOCAB.school;
+const fmt = (n) => n.toLocaleString("en-US");
+
+function simCfg() {
+  const n = Number(document.getElementById("c-n").value);
+  const bs = Number(document.getElementById("c-bs").value);
+  const rpt = Number(document.getElementById("c-reg").value);
+  const smem = Number(document.getElementById("c-smem").value);
+  const wpb = Math.ceil(bs / 32);
+  const regsPerWarp = Math.ceil((rpt * 32) / 256) * 256;
+  const rpb = wpb * regsPerWarp;
+  const spb = Math.ceil(smem / 256) * 256;
+  const grid = Math.ceil(n / bs);
+  const lastActive = n - (grid - 1) * bs;
+  const by = { slot: LIM.blocks, warps: Math.floor(LIM.warps / wpb), regs: Math.floor(LIM.regs / rpb), smem: spb ? Math.floor(LIM.smem / spb) : Infinity };
+  const perSM = Math.min(by.slot, by.warps, by.regs, by.smem);
+  let error = "";
+  if (bs > LIM.threadsPerBlock) error = `invalid configuration argument: a ${V.block} may hold at most 1,024 ${V.threads}. The kernel never starts.`;
+  else if (rpb > LIM.regs) error = `too many resources requested for launch: one ${V.block} needs ${fmt(rpb)} registers, but a whole ${V.sm} has 65,536. The kernel never starts.`;
+  return { n, bs, rpt, smem, wpb, regsPerWarp, rpb, spb, grid, lastActive, by, perSM, error };
+}
+function renderFit(c) {
+  document.getElementById("ll").innerHTML =
+    `<code>vectorAdd&lt;&lt;&lt;${fmt(c.grid)}, ${c.bs}&gt;&gt;&gt;</code> &nbsp;→&nbsp; ${fmt(c.grid)} ${V.blocks} of ${c.bs} ${V.threads} = ${fmt(c.grid * c.bs)} ${V.threads} for ${fmt(c.n)} elements. ` +
+    (c.lastActive < c.bs ? `The last ${V.block} has ${c.lastActive} working ${V.threads}; ${c.bs - c.lastActive} fail <code>if (i &lt; size)</code>.` : `Every ${V.thread} has an element.`) +
+    (c.bs % 32 ? ` <b>${c.bs} is not a multiple of 32</b>, so each ${V.block} still takes ${c.wpb} whole ${V.warps} (${c.wpb * 32} ${V.thread} places).` : "");
+  const fit = document.getElementById("fit");
+  if (c.error) { fit.innerHTML = `<p class="err">${c.error}</p>`; return; }
+  const rows = [
+    ["slot", `${V.slots}`, `at most 16 per ${V.sm}`, c.by.slot],
+    ["warps", `${V.warps} of 32`, `32 ÷ ${c.wpb} per ${V.block}`, c.by.warps],
+    ["regs", V.regs, `65,536 ÷ ${fmt(c.rpb)} per ${V.block}`, c.by.regs],
+    ["smem", V.smem, c.spb ? `65,536 B ÷ ${fmt(c.spb)} B per ${V.block}` : `this kernel uses none`, c.by.smem]
+  ];
+  const html = rows.map(([key, name, how, val]) => {
+    const bind = val === c.perSM;
+    const shown = val === Infinity ? "no limit" : `${val} ${val === 1 ? V.block : V.blocks}`;
+    return `<div class="fitrow${bind ? " bind" : ""}"><span class="fname">${name}</span><span class="fhow">${how}</span><b>${shown}</b>${bind ? `<em>runs out first</em>` : "<em></em>"}</div>`;
+  }).join("");
+  const resident = c.perSM * c.wpb;
+  const waves = Math.ceil(c.grid / (c.perSM * LIM.sms));
+  fit.innerHTML = `<h3>How many ${V.blocks} fit in one ${V.sm} at once?</h3>${html}
+    <p class="fitsum">→ <b>${c.perSM} ${c.perSM === 1 ? V.block : V.blocks}</b> per ${V.sm} = ${resident} of 32 ${V.warps} filled (occupancy ${Math.round((resident / 32) * 100)}%). Across 40 ${V.sms}: <b>${fmt(c.perSM * LIM.sms)}</b> at once, out of ${fmt(c.grid)}. That is roughly ${waves} ${waves === 1 ? "round" : "rounds"}, but there are no real rounds: each ${V.sm} takes a new ${V.block} the moment one leaves.</p>`;
+}
+const sim = { tick: 0, next: 0, done: 0, lastDone: 0, sms: [], cursor: 0, sel: 0, timer: null, c: null, fresh: new Set() };
+function dur(id) { let h = (id + 1) * 2654435761; h = (h ^ (h >>> 15)) >>> 0; return 9 + (h % 6); }
+function usage(sm) { return sm.reduce((u, b) => ({ blocks: u.blocks + 1, warps: u.warps + b.wpb, regs: u.regs + b.rpb, smem: u.smem + b.spb }), { blocks: 0, warps: 0, regs: 0, smem: 0 }); }
+function checks(sm, c) {
+  const u = usage(sm);
+  return [
+    { name: V.slots, used: u.blocks, max: LIM.blocks, need: 1, unit: "" },
+    { name: V.warps, used: u.warps, max: LIM.warps, need: c.wpb, unit: "" },
+    { name: V.regs, used: u.regs, max: LIM.regs, need: c.rpb, unit: "" },
+    { name: V.smem, used: u.smem, max: LIM.smem, need: c.spb, unit: " B" }
+  ].map((k) => ({ ...k, ok: k.used + k.need <= k.max }));
+}
+function fits(sm, c) { return checks(sm, c).every((k) => k.ok); }
+function fill() {
+  const c = sim.c; let placed = true;
+  while (sim.next < c.grid && placed) {
+    placed = false;
+    for (let k = 0; k < LIM.sms && sim.next < c.grid; k++) {
+      const s = (sim.cursor + k) % LIM.sms;
+      if (fits(sim.sms[s], c)) { sim.sms[s].push({ id: sim.next, left: dur(sim.next), wpb: c.wpb, rpb: c.rpb, spb: c.spb }); sim.fresh.add(sim.next); sim.next += 1; placed = true; }
+    }
+    sim.cursor = (sim.cursor + 1) % LIM.sms;
+  }
+}
+function simStep() {
+  if (sim.c.error) return false;
+  const running = sim.sms.reduce((a, s) => a + s.length, 0);
+  if (sim.next >= sim.c.grid && running === 0) return false;
+  sim.fresh = new Set(); sim.lastDone = 0; sim.tick += 1;
+  sim.sms = sim.sms.map((s) => s.filter((b) => { b.left -= 1; if (b.left <= 0) { sim.done += 1; sim.lastDone += 1; return false; } return true; }));
+  fill(); return true;
+}
+function stopSim() { if (!sim.timer) return; clearInterval(sim.timer); sim.timer = null; document.getElementById("sim-run").textContent = "Run"; }
+function simReset() { stopSim(); sim.c = simCfg(); sim.tick = 0; sim.next = 0; sim.done = 0; sim.lastDone = 0; sim.cursor = 0; sim.sms = Array.from({ length: LIM.sms }, () => []); sim.fresh = new Set(); renderLaunch(); }
+function colour(id) { return `hsl(${(id * 67) % 360} 42% 52%)`; }
+function renderSim() {
+  const c = sim.c, running = sim.sms.reduce((a, s) => a + s.length, 0), waiting = c.error ? 0 : c.grid - sim.next;
+  document.getElementById("simstats").innerHTML = `step ${sim.tick} · <b>${fmt(waiting)}</b> ${V.queue} · <b>${fmt(running)}</b> running · <b>${fmt(sim.done)}</b> finished`;
+  let note;
+  if (c.error) note = "The launch fails, so nothing is ever placed.";
+  else if (sim.tick === 0) note = `Nothing has started. All ${fmt(c.grid)} ${V.blocks} are in the ${V.office}’s queue. Press Step: the ${V.office} goes round the ${V.sms} and gives each one ${V.blocks} until one of the four checks fails.`;
+  else if (waiting === 0 && running === 0) note = `Every ${V.block} has finished. The ${V.sms} never needed to be told how many ${V.blocks} there were in total. They just kept taking the next one.`;
+  else if (sim.fresh.size) note = sim.tick === 1 ? `First step: the ${V.office} filled every ${V.sm} until one check failed. ${fmt(sim.fresh.size)} ${V.blocks} placed (gold outline).` : `This step ${sim.lastDone} ${sim.lastDone === 1 ? V.block : V.blocks} finished, which freed room, and the ${V.office} immediately sent ${sim.fresh.size} waiting ${sim.fresh.size === 1 ? V.block : V.blocks} into the ${V.sms} that had room (gold outline).`;
+  else note = `No ${V.block} finished on this step, so no ${V.sm} has room, and the ${V.office} places nothing.`;
+  if (waiting === 0 && running > 0) note = `The queue is empty. The ${V.sms} that are still busy finish their last ${V.blocks}; the others sit idle. This tail is why a launch with only a few ${V.blocks} per ${V.sm} wastes some of the GPU at the end.`;
+  document.getElementById("simnote").textContent = note;
+  document.getElementById("smgrid").innerHTML = sim.sms.map((s, i) => {
+    const cells = [];
+    s.forEach((b) => { for (let w = 0; w < b.wpb; w++) cells.push(`<i style="background:${colour(b.id)}" class="${sim.fresh.has(b.id) ? "fresh" : ""}" title="${V.block} ${b.id}"></i>`); });
+    while (cells.length < 32) cells.push(`<i class="free"></i>`);
+    return `<button type="button" class="smtile${i === sim.sel ? " sel" : ""}" data-simsm="${i}"><span>${V.sm} ${i} · ${s.length}</span><div class="wslots">${cells.join("")}</div></button>`;
+  }).join("");
+  const ins = document.getElementById("inspector");
+  if (c.error) { ins.innerHTML = ""; return; }
+  const sm = sim.sms[sim.sel], ks = checks(sm, c), ok = ks.every((k) => k.ok);
+  const meters = ks.map((k) => {
+    const pct = Math.min(100, (k.used / k.max) * 100), needPct = Math.min(100 - pct, (k.need / k.max) * 100);
+    return `<div class="meter"><div class="mlabel"><span>${k.name}</span><span>${fmt(k.used)} / ${fmt(k.max)}${k.unit}</span></div><div class="mbar"><span class="used" style="width:${pct}%"></span><span class="need ${k.ok ? "" : "no"}" style="width:${k.ok ? needPct : 100 - pct}%"></span></div><div class="mneed">${k.ok ? "✓" : "✗"} next ${V.block} needs ${fmt(k.need)}${k.unit}</div></div>`;
+  }).join("");
+  const list = sm.length ? sm.map((b) => `<span class="chip" style="background:${colour(b.id)}">${b.id}</span>`).join("") : `<span class="muted">empty</span>`;
+  const verdict = sim.next >= c.grid ? `The queue is empty, so nothing more will be placed here.` : ok ? `<b>Room for one more.</b> All four checks pass, so ${V.block} ${fmt(sim.next)} could go here.` : `<b>No room.</b> ${ks.filter((k) => !k.ok).map((k) => k.name).join(" and ")} would overflow. The ${V.office} skips this ${V.sm} until one of its ${V.blocks} finishes.`;
+  ins.innerHTML = `<h3>${V.sm} ${sim.sel} right now</h3><p class="muted">${V.blocks} inside: ${list}</p>${meters}<p class="verdict">${verdict}</p>`;
+}
+function renderLaunch() { if (!sim.c) { simReset(); return; } renderFit(sim.c); renderSim(); }
+["c-n", "c-bs", "c-reg", "c-smem"].forEach((id) => document.getElementById(id).addEventListener("change", simReset));
+document.getElementById("sim-step").addEventListener("click", () => { stopSim(); simStep(); renderSim(); });
+document.getElementById("sim-reset").addEventListener("click", simReset);
+document.getElementById("sim-end").addEventListener("click", () => { stopSim(); let g = 0; while (simStep() && g++ < 100000); renderSim(); });
+document.getElementById("sim-run").addEventListener("click", () => { if (sim.timer) { stopSim(); return; } document.getElementById("sim-run").textContent = "Pause"; sim.timer = setInterval(() => { if (!simStep()) stopSim(); renderSim(); }, 90); });
+document.getElementById("smgrid").addEventListener("click", (e) => { const t = e.target.closest("[data-simsm]"); if (!t) return; sim.sel = Number(t.dataset.simsm); renderSim(); });
+document.getElementById("vocab").addEventListener("click", (e) => { const b = e.target.closest("[data-vocab]"); if (!b) return; V = VOCAB[b.dataset.vocab]; document.querySelectorAll("#vocab button").forEach((x) => x.classList.toggle("on", x === b)); renderLaunch(); });
+
+/* ========================= TAB 3: ONE CLASS ========================= */
+const TILE = 4;
+const A = [[1,2,0,1,2,1,0,1],[0,1,3,1,1,0,2,1],[2,0,1,2,0,1,1,2],[1,1,0,2,1,2,0,1]];
+const B = [[1,0,2,1],[0,1,1,0],[1,2,0,1],[2,1,1,0],[1,0,1,2],[0,2,1,1],[1,1,0,1],[0,1,2,0]];
+const pupils = [["Ada","Ben","Cho","Dev"],["Eva","Finn","Gia","Hal"],["Ivy","Jon","Kia","Leo"],["Mia","Ned","Ona","Pax"]];
+const hairColor = ["#2a2118","#6b3a2a","#1c1c1c","#c4a574","#3b2a22","#8a4b2a","#1c1c1c","#5c4030","#2a2118","#c4a574","#1c1c1c","#6b3a2a","#3b2a22","#2a2118","#8a4b2a","#1c1c1c"];
+const skinColor = ["#f0c7a0","#c68642","#8d5524","#e0ac69","#ffdbac","#f1c27d","#8d5524","#c68642","#e0ac69","#f0c7a0","#ffdbac","#6b3a22","#c68642","#e0ac69","#f1c27d","#3d2314"];
+const shirtColor = ["#2d6a4f","#3d4f7c","#8a3a3a","#3f6f8a","#6b4f2a","#2d6a4f","#5a3d6b","#3d4f7c","#8a3a3a","#3f6f8a","#2d6a4f","#6b4f2a","#3d4f7c","#5a3d6b","#8a3a3a","#2d6a4f"];
+
+const lesson = [{ kind: "sit" }];
+for (let phase = 0; phase < 2; phase++) {
+  lesson.push({ kind: "load", phase });
+  lesson.push({ kind: "wait", phase });
+  for (let i = 0; i < TILE; i++) lesson.push({ kind: "add", phase, i });
+  lesson.push({ kind: "done", phase });
+}
+lesson.push({ kind: "write" });
+const RACE_STEP = 6;
+const roomState = { step: 0, ty: 2, tx: 2, skipDone: false };
+let roomTimer = null;
+
+function lessonLabel(st) {
+  if (st.kind === "sit") return "Sit";
+  if (st.kind === "load") return `Load ${st.phase + 1}`;
+  if (st.kind === "wait") return `Wait ${st.phase + 1}`;
+  if (st.kind === "add") return `Strip ${st.phase + 1} · ${st.i + 1}`;
+  if (st.kind === "done") return `Done ${st.phase + 1}`;
+  return "Write";
+}
+function termValues(ty, tx, st, broken) {
+  const trueA = A[ty][st.phase * TILE + st.i], trueB = B[st.phase * TILE + st.i][tx];
+  let actualB = trueB, corrupted = false;
+  if (broken && st.phase === 0 && st.i === 3 && ty < 2) { actualB = B[TILE + 3][tx]; corrupted = actualB !== trueB; }
+  return { a: trueA, b: actualB, trueB, prod: trueA * actualB, trueProd: trueA * trueB, corrupted };
+}
+function sumThrough(ty, tx, stepIndex, broken) {
+  let sum = 0, trueSum = 0, hadError = false;
+  for (let n = 0; n <= stepIndex; n++) {
+    const st = lesson[n];
+    if (st.kind === "add") { const tv = termValues(ty, tx, st, broken); sum += tv.prod; trueSum += tv.trueProd; if (tv.corrupted) hadError = true; }
+  }
+  return { sum, trueSum, hadError };
+}
+function storeReadsThrough(stepIndex) { let r = 0; for (let n = 0; n <= stepIndex; n++) if (lesson[n].kind === "load") r += TILE * TILE * 2; return r; }
+function boardReadsThrough(stepIndex) { let r = 0; for (let n = 0; n <= stepIndex; n++) if (lesson[n].kind === "add") r += TILE * TILE * 2; return r; }
+function gridHTML(rows, cols, text, cls, chalk) {
+  const cells = [];
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) cells.push(`<span class="${cls(r, c)}">${text(r, c)}</span>`);
+  return `<div class="${chalk ? "chalk" : "mini"}" style="grid-template-columns: repeat(${cols}, 1fr)">${cells.join("")}</div>`;
+}
+function renderRoom() {
+  const st = lesson[roomState.step], ty = roomState.ty, tx = roomState.tx, broken = roomState.skipDone;
+  const name = pupils[ty][tx], res = sumThrough(ty, tx, roomState.step, broken);
+  const sReads = storeReadsThrough(roomState.step), bReads = boardReadsThrough(roomState.step);
+  const raceNow = broken && st.kind === "add" && st.phase === 0 && st.i === 3;
+
+  document.getElementById("sync-safe").classList.toggle("on", !broken);
+  document.getElementById("sync-break").classList.toggle("on", broken);
+  document.getElementById("sync-meta").innerHTML = broken
+    ? `<span class="warn-txt">Done barrier removed!</span> Fast bottom half (ty=2,3) overwrites board rows 2–3 with Strip 2 before slow top half (ty=0,1) finishes Strip 1 (standing in for two separate rows/warps of a 16×16 class).`
+    : `Both <code>__syncthreads()</code> barriers active · all 16 desk answers exact.`;
+
+  let title = "", body = "", formula = "", danger = false;
+  if (st.kind === "sit") {
+    title = "The class sits down";
+    body = "Sixteen students, one class. Each will write one element of C. The board is blank and every desk total is 0. The tiled kernel uses a class of 16 by 16. This room uses 4 by 4 so each product stays visible. The moves are the same, with one difference: 16 students are only half a row, so here everyone truly hears each command together. A 16-by-16 class is 8 rows, called by different teachers at different moments, and that is why the two waits in this lesson matter.";
+    formula = "float sum = 0";
+  } else if (st.kind === "load") {
+    const a = A[ty][st.phase * TILE + tx], b = B[st.phase * TILE + ty][tx];
+    title = `Strip ${st.phase + 1} is carried to the board`;
+    body = `${name} copies one number from A and one from B. A[${ty}][${st.phase * TILE + tx}] = ${a} goes to a_tile[${ty}][${tx}]. B[${st.phase * TILE + ty}][${tx}] = ${b} goes to b_tile[${ty}][${tx}]. Every classmate carries one pair in this step of the lesson. The gold cells in the storeroom are this strip.`;
+    formula = "a_tile[ty][tx] = A[…] ; b_tile[ty][tx] = B[…]";
+  } else if (st.kind === "wait") {
+    title = "The whole class waits";
+    body = "Nobody multiplies yet. The class waits until every number is on the board. In a full-size class one row may finish carrying while another has not been called yet; without this wait, a fast row would read an empty square. Students in the next classroom cannot see this board.";
+    formula = "__syncthreads()";
+  } else if (st.kind === "done") {
+    if (broken) {
+      danger = true; title = `Done ${st.phase + 1} — SKIPPED!`;
+      body = st.phase === 0
+        ? "With the second __syncthreads() removed, fast rows did not wait here — they already overwrote rows 2–3 of the whiteboard with Strip 2 while slower rows were still finishing Strip 1, corrupting Ada, Cho, Eva, and Gia."
+        : "Done 2 was skipped too. The corrupted desk totals from Strip 1 remain wrong.";
+      formula = "// __syncthreads()  ← REMOVED";
+    } else {
+      title = "Nobody erases until everyone has read";
+      body = st.phase === 0
+        ? "Strip 2 will be written over strip 1 on the same board. The class waits until every student has finished reading strip 1. Otherwise a fast row could start copying strip 2 while a slow row is still multiplying strip 1, and the slow row would read the wrong numbers."
+        : "The loop ends with the same wait. Nothing is copied after the last strip, so here it only costs a moment, but the code does not special-case it.";
+      formula = "__syncthreads()";
+    }
+  } else if (st.kind === "add") {
+    const tv = termValues(ty, tx, st, broken);
+    if (raceNow) {
+      danger = true; title = "Race condition on Strip 1 · term 4!";
+      body = tv.corrupted
+        ? `Because Done 1 was removed, the faster bottom half jumped ahead to Load 2 and overwrote row 3 of b_tile! ${name} meant to read B[3][${tx}] = ${tv.trueB}, but read Strip 2’s B[7][${tx}] = ${tv.b} (${tv.a} × ${tv.b} = ${tv.prod}, should be ${tv.trueProd}).`
+        : "Because Done 1 was removed, the faster bottom half already overwrote rows 2–3 of the whiteboard (red). Click Ada, Cho, Eva, or Gia to see their corrupted desk totals.";
+      formula = "// BUG: missing second __syncthreads() — board overwritten mid-read!";
+    } else {
+      title = `Everyone adds term ${st.i + 1} of strip ${st.phase + 1}`;
+      body = `${name} reads across row ${ty} of the A tile and down column ${tx} of the B tile. ${tv.a} × ${tv.b} = ${tv.prod}. The desk total becomes ${res.sum}. Every student adds a product in this step. In a full-size class the rows reach it at slightly different moments, which is safe because nobody changes the board until the next wait.`;
+      formula = "sum += a_tile[ty][i] * b_tile[i][tx]";
+    }
+  } else {
+    title = broken ? "Wrong answers written to the storeroom" : "Each student writes one answer";
+    if (broken && res.hadError) {
+      danger = true;
+      body = `${name} writes ${res.sum} into C[${ty}][${tx}] — wrong! Expected ${res.trueSum}. Four students (Ada, Cho, Eva, Gia) silently wrote corrupted values because Done 1 was missing.`;
+    } else if (broken) {
+      danger = true;
+      body = `${name} happened to write the right value (${res.sum}), which makes race bugs sneaky: 12 students look fine while Ada, Cho, Eva, and Gia silently wrote wrong answers!`;
+    } else {
+      body = `${name} writes ${res.sum} into C[${ty}][${tx}]. The totals live on the desks. When the class leaves, its board goes back to the school. Nobody wipes it: the next class may find old chalk there, so it must write its own tiles before it reads any.`;
+    }
+    formula = "C[row * N + col] = sum";
+  }
+
+  document.getElementById("room-title").textContent = title;
+  document.getElementById("room-body").textContent = body;
+  const fEl = document.getElementById("room-formula");
+  fEl.textContent = formula; fEl.classList.toggle("danger", danger);
+  document.getElementById("room-rail").innerHTML = lesson.map((s, i) => {
+    const isSync = s.kind === "wait" || s.kind === "done";
+    const isOff = broken && s.kind === "done";
+    return `<button type="button" class="${i === roomState.step ? "on" : (i < roomState.step ? "done" : "")}${isSync ? " sync-pill" : ""}${isOff ? " sync-off" : ""}" data-room-step="${i}">${lessonLabel(s)}</button>`;
+  }).join("");
+
+  const phase = st.phase, showBoard = st.kind !== "sit";
+  const isSyncing = (!broken && (st.kind === "wait" || st.kind === "done")) || (broken && st.kind === "wait");
+  const aCls = (r, c) => (!showBoard || st.kind === "write") ? "" : ((st.kind === "load" ? (r === ty && c === phase * TILE + tx) : (st.kind === "add" && r === ty && c === phase * TILE + st.i)) ? "mine" : (c >= phase * TILE && c < phase * TILE + TILE ? "strip" : ""));
+  const bCls = (r, c) => (!showBoard || st.kind === "write") ? "" : ((st.kind === "load" ? (r === phase * TILE + ty && c === tx) : (st.kind === "add" && r === phase * TILE + st.i && c === tx)) ? "mine" : (r >= phase * TILE && r < phase * TILE + TILE ? "strip" : ""));
+  const boardCls = (which) => (r, c) => {
+    if (!showBoard) return "";
+    let base = "";
+    if (st.kind === "load") base = (r === ty && c === tx) ? "mine" : "strip";
+    else if (isSyncing) base = "strip";
+    else if (st.kind === "add") {
+      if (which === "a" && c === st.i) base = (r === ty) ? "mine" : "strip";
+      if (which === "b" && r === st.i) base = (c === tx) ? "mine" : "strip";
+    }
+    return (raceNow && r >= 2) ? `${base} clobbered`.trim() : base;
+  };
+  const boardText = (which) => (r, c) => {
+    if (!showBoard) return "·";
+    if (raceNow && r >= 2) return which === "a" ? A[r][TILE + c] : B[TILE + r][c];
+    const tp = st.kind === "write" ? 1 : phase;
+    return which === "a" ? A[r][tp * TILE + c] : B[tp * TILE + r][c];
+  };
+
+  let badCount = 0;
+  const desks = [];
+  for (let r = 0; r < TILE; r++) for (let c = 0; c < TILE; c++) {
+    const n = r * TILE + c, dRes = sumThrough(r, c, roomState.step, broken);
+    if (dRes.hadError) badCount++;
+    desks.push(`<button type="button" class="pupil${r === ty && c === tx ? " on" : ""}${dRes.hadError ? " bad" : ""}" data-ty="${r}" data-tx="${c}">
+      ${broken ? `<span class="row-tag">${r < 2 ? "slow" : "fast"}</span>` : ""}
+      <i class="hair" style="background:${hairColor[n]}"></i><i class="head" style="background:${skinColor[n]}"></i><i class="shoulders" style="background:${shirtColor[n]}"></i>
+      <small>${pupils[r][c]}</small><span class="slip">${dRes.sum}${dRes.hadError ? "!" : ""}</span>
+    </button>`);
+  }
+  const terms = [];
+  for (let n = 0; n <= roomState.step; n++) {
+    const step = lesson[n];
+    if (step.kind !== "add") continue;
+    const tv = termValues(ty, tx, step, broken);
+    terms.push(`<li class="${tv.corrupted ? "corrupt" : (n === roomState.step ? "now" : "")}">strip ${step.phase + 1}: ${tv.a} × ${tv.b} = ${tv.prod}${tv.corrupted ? ` (expected ${tv.a}×${tv.trueB}=${tv.trueProd})` : ""}</li>`);
+  }
+  const wrote = st.kind === "write"
+    ? (res.hadError ? `<p class="answer bad">Writes <b>${res.sum}</b> into C[${ty}][${tx}] (expected <b>${res.trueSum}</b>!)</p>` : `<p class="answer">Writes <b>${res.sum}</b> into C[${ty}][${tx}].</p>`)
+    : (res.hadError ? `<p class="answer bad">Desk total <b>${res.sum}</b> (should be ${res.trueSum})</p>` : `<p class="answer">Desk total <b>${res.sum}</b></p>`);
+
+  document.getElementById("class-pic").innerHTML = `<div class="classroom">
+    <div class="room-bar">
+      <span>4×4 class · 16 students</span>
+      <div>
+        <span class="stat-pill">Storeroom reads: <strong>${sReads}</strong> / 64 (naive: 256)</span>
+        <span class="stat-pill">Whiteboard reads: <strong>${bReads}</strong></span>
+        ${badCount ? `<span class="stat-pill danger">Corrupted: <strong>${badCount}/16</strong></span>` : ""}
+      </div>
+    </div>
+    <div class="front">
+      <div class="store"><b>A in the storeroom</b>${gridHTML(4, 8, (r, c) => A[r][c], aCls, false)}</div>
+      <div class="board-wrap${raceNow ? " raced" : (isSyncing ? " syncing" : "")}">
+        <p class="board-label">${raceNow ? "Class whiteboard · RACE! rows 2–3 overwritten with Strip 2" : (isSyncing ? "Class whiteboard · __syncthreads()" : "Class whiteboard")}</p>
+        <div class="board">
+          <div><h3>a tile</h3>${gridHTML(4, 4, boardText("a"), boardCls("a"), true)}</div>
+          <div><h3>b tile</h3>${gridHTML(4, 4, boardText("b"), boardCls("b"), true)}</div>
+        </div>
+      </div>
+      <div class="store"><b>B in the storeroom</b>${gridHTML(8, 4, (r, c) => B[r][c], bCls, false)}</div>
+    </div>
+    <div class="room-grid">
+      <div class="desks">${desks.join("")}</div>
+      <aside class="notebook">
+        <h3>${name}</h3>
+        <p class="who">desk row ${ty}, seat ${tx} · writes C[${ty}][${tx}]</p>
+        ${terms.length ? `<ol>${terms.join("")}</ol>` : `<p class="who">No products yet.</p>`}
+        ${wrote}
+      </aside>
+    </div>
+  </div>`;
+  document.getElementById("room-prev").disabled = roomState.step === 0;
+  document.getElementById("room-next").textContent = roomState.step === lesson.length - 1 ? "Again" : "Next";
+}
+function stopRoom() { if (!roomTimer) return; clearInterval(roomTimer); roomTimer = null; document.getElementById("room-play").textContent = "Play"; }
+function roomGo(n) { roomState.step = Math.max(0, Math.min(lesson.length - 1, n)); renderRoom(); }
+document.getElementById("sync-safe").addEventListener("click", () => { stopRoom(); roomState.skipDone = false; renderRoom(); });
+document.getElementById("sync-break").addEventListener("click", () => {
+  stopRoom(); roomState.skipDone = true;
+  if (roomState.step < RACE_STEP) roomState.step = RACE_STEP;
+  if (!(roomState.ty < 2 && (roomState.tx === 0 || roomState.tx === 2))) { roomState.ty = 0; roomState.tx = 0; }
+  renderRoom();
+});
+document.getElementById("room-rail").addEventListener("click", (e) => { const b = e.target.closest("[data-room-step]"); if (!b) return; stopRoom(); roomGo(Number(b.dataset.roomStep)); });
+document.getElementById("class-pic").addEventListener("click", (e) => { const p = e.target.closest("[data-ty]"); if (!p) return; roomState.ty = Number(p.dataset.ty); roomState.tx = Number(p.dataset.tx); renderRoom(); });
+document.getElementById("room-prev").addEventListener("click", () => { stopRoom(); roomGo(roomState.step - 1); });
+document.getElementById("room-next").addEventListener("click", () => { stopRoom(); roomGo(roomState.step === lesson.length - 1 ? 0 : roomState.step + 1); });
+document.getElementById("room-play").addEventListener("click", () => {
+  if (roomTimer) { stopRoom(); return; }
+  document.getElementById("room-play").textContent = "Pause";
+  roomTimer = setInterval(() => { if (roomState.step >= lesson.length - 1) { stopRoom(); return; } roomGo(roomState.step + 1); }, 1600);
+});
+document.addEventListener("keydown", (e) => {
+  if (document.getElementById("room").hidden) return;
+  if (e.key === "ArrowRight") { stopRoom(); roomGo(roomState.step === lesson.length - 1 ? 0 : roomState.step + 1); }
+  if (e.key === "ArrowLeft") { stopRoom(); roomGo(roomState.step - 1); }
+});
+
+/* ========================= TAB 4: TRAPS ========================= */
+const trapState = { stride: 1, divMode: "even", divPass: 1 };
+function renderCoalescing() {
+  const stride = trapState.stride, touched = new Map();
+  for (let lane = 0; lane < 32; lane++) {
+    const idx = lane * stride, sec = Math.floor(idx / 8);
+    if (!touched.has(sec)) touched.set(sec, new Map());
+    touched.get(sec).set(idx % 8, lane);
+  }
+  const boxes = touched.size, bytesMoved = boxes * 32, eff = Math.round((128 / bytesMoved) * 100), mult = bytesMoved / 128;
+  const sectorList = stride <= 4 ? Array.from({ length: Math.min(16, Math.max(8, boxes)) }, (_, s) => s) : Array.from(touched.keys()).slice(0, 8);
+  const extra = stride > 4 ? Math.max(0, boxes - sectorList.length) : 0;
+  const sectorHTML = sectorList.map((sec) => {
+    const hits = touched.get(sec), isFetched = Boolean(hits), isWasted = isFetched && hits.size < 8;
+    const cells = Array.from({ length: 8 }, (_, off) => hits && hits.has(off) ? `<span class="scell hit" title="lane ${hits.get(off)} reads a[${sec * 8 + off}]">L${hits.get(off)}</span>` : `<span class="scell ${isFetched ? "miss" : ""}">·</span>`).join("");
+    return `<div class="sector ${isWasted ? "wasted" : (isFetched ? "fetched" : "")}"><div class="sector-title"><span>box ${sec} (32 B)</span><span>${hits ? `${hits.size}/8 used` : "not fetched"}</span></div><div class="sector-cells">${cells}</div></div>`;
+  }).join("");
+  const code = stride === 1 ? "int val = a[i];        // adjacent students read adjacent ints" : `int val = a[i * ${stride}];  // students jump ${stride} ints apart`;
+  const mCls = eff === 100 ? "good" : "bad";
+  document.getElementById("coal-viz").innerHTML = `
+    <div class="dark-code">${code}</div>
+    <div class="metrics">
+      <div class="metric ${mCls}"><small>32-byte boxes shipped</small><b>${boxes} boxes (${bytesMoved} B)</b></div>
+      <div class="metric ${mCls}"><small>Road efficiency</small><b>${eff}% used · ${100 - eff}% wasted</b></div>
+      <div class="metric ${mCls}"><small>Bandwidth cost</small><b>${mult}× minimum traffic</b></div>
+    </div>
+    <div class="sectors">${sectorHTML}</div>
+    ${extra > 0 ? `<p class="div-note">… plus <strong>${extra} more</strong> 32-byte boxes fetched across the storeroom, each carrying only 1 needed int and 7 wasted ints.</p>` : ""}
+    <p class="div-note">${stride === 1 ? "Every box is 100% full: 4 boxes × 32 B = 128 B — the ideal coalesced read." : `Each student only wants 4 bytes, but the storeroom ships whole 32-byte boxes. At stride ${stride}, the road moves ${mult}× more bytes than the row actually uses.`}</p>`;
+}
+const divScenarios = {
+  even: { code: "if (lane % 2 == 0) y = fast(x);  else y = other(x);", passes: 2, mask1: (l) => l % 2 === 0, mask2: (l) => l % 2 === 1, note: "Even and odd seats share one row. The teacher runs if on Pass 1 (odd seats masked idle), then runs else on Pass 2 (even seats masked idle) — 2× the cycles." },
+  half: { code: "if (lane < 16) y = fast(x);  else y = other(x);", passes: 2, mask1: (l) => l < 16, mask2: (l) => l >= 16, note: "Even a clean left/right split still cuts inside one row of 32 — still 2 serialized passes." },
+  tail: { code: "if (i < 1000001) c[i] = a[i] + b[i];  // row 2 of last class", passes: 1, mask1: (l) => l === 0, mask2: () => false, note: "Only 1 pass runs because there is no else branch, but 31 of the 32 students sit masked idle while lane 0 adds the final element." },
+  aligned: { code: "if ((threadIdx.x / 32) % 2 == 0) y = fast(x);  else y = other(x);", passes: 1, mask1: () => true, mask2: () => false, note: "Zero divergence! The condition depends only on row (warp) ID, so all 32 students in this row agree and finish in 1 pass." }
+};
+function renderDivergence() {
+  const sc = divScenarios[trapState.divMode];
+  if (sc.passes === 1) trapState.divPass = 1;
+  const p = trapState.divPass, fn = p === 1 ? sc.mask1 : sc.mask2;
+  let active = 0, lanes = "";
+  for (let l = 0; l < 32; l++) { const on = fn(l); if (on) active++; lanes += `<div class="lane ${on ? (p === 1 ? "active-if" : "active-else") : "masked"}" style="text-align:center">${l}</div>`; }
+  const mCls = sc.passes === 1 && active === 32 ? "good" : "bad";
+  document.getElementById("div-viz").innerHTML = `
+    <div class="dark-code">${sc.code}</div>
+    <div class="metrics">
+      <div class="metric ${mCls}"><small>Passes teacher calls</small><b>${sc.passes} ${sc.passes === 1 ? "pass" : "passes (serialized)"}</b></div>
+      <div class="metric ${active === 32 ? "good" : "bad"}"><small>Active seats on Pass ${p}</small><b>${active} / 32 students</b></div>
+      <div class="metric ${active === 32 ? "good" : "bad"}"><small>Masked (idle) seats</small><b>${32 - active} / 32</b></div>
+    </div>
+    <div class="div-stage">
+      <div class="pass-bar">
+        <span class="note">One row of 32 students (lanes 0–31) · ${p === 1 ? "if-branch" : "else-branch"}</span>
+        <div class="pass-toggle">
+          <button type="button" class="${p === 1 ? "on" : ""}" data-pass="1">Pass 1 (if)</button>
+          <button type="button" class="${p === 2 ? "on-else" : ""}" data-pass="2" ${sc.passes < 2 ? "disabled" : ""}>Pass 2 (else)</button>
+        </div>
+      </div>
+      <div class="lanes">${lanes}</div>
+      <p class="div-note">${sc.note}</p>
+    </div>`;
+}
+document.getElementById("stride-knobs").addEventListener("click", (e) => { const b = e.target.closest("[data-stride]"); if (!b) return; trapState.stride = Number(b.dataset.stride); document.querySelectorAll("[data-stride]").forEach((x) => x.classList.toggle("on", x === b)); renderCoalescing(); });
+document.getElementById("div-knobs").addEventListener("click", (e) => { const b = e.target.closest("[data-div]"); if (!b) return; trapState.divMode = b.dataset.div; trapState.divPass = 1; document.querySelectorAll("[data-div]").forEach((x) => x.classList.toggle("on", x === b)); renderDivergence(); });
+document.getElementById("div-viz").addEventListener("click", (e) => { const b = e.target.closest("[data-pass]"); if (!b || b.disabled) return; trapState.divPass = Number(b.dataset.pass); renderDivergence(); });
+
+/* ========================= TAB 5: FULL SOURCE FILES ========================= */
+const SOURCES = {"vec": {"file": "vector_add.cu", "cmd": "nvcc -O3 -arch=sm_75 src/vector_add.cu -o vector_add && ./vector_add 256 && ./vector_add 32", "notes": ["<b>One index line<\/b> does all the placement work: <code>i = blockIdx.x * blockDim.x + threadIdx.x<\/code> is \u201cwhich stretch is my class\u2019s\u201d + \u201cwhich post am I in it\u201d (see <b>4. Name tags &amp; traps<\/b>).", "<b>No whiteboard.<\/b> No student needs a neighbour\u2019s number, so there is no shared memory and no <code>__syncthreads()<\/code>.", "<b>The storeroom road is the limit.<\/b> Each row of 32 makes three 128-byte trips (a, b, c) for 32 adds, so the teachers spend most of the time waiting. Prints real <code>cudaEvent<\/code> time and GB/s bandwidth.", "<b>Try class sizes on real silicon:<\/b> pass an optional CLI argument like <code>./vector_add 32<\/code> vs <code>./vector_add 256<\/code> to see the 16-classroom ceiling."], "code": "#include <stdio.h>\n#include <stdlib.h>\n#include <cuda_runtime.h>\n\n#define CUDA_CHECK(call)                                                       \\\n    do {                                                                       \\\n        cudaError_t err = (call);                                              \\\n        if (err != cudaSuccess) {                                              \\\n            fprintf(stderr, \"CUDA error at %s:%d: %s\\n\", __FILE__, __LINE__,   \\\n                    cudaGetErrorString(err));                                  \\\n            exit(EXIT_FAILURE);                                                \\\n        }                                                                      \\\n    } while (0)\n\n// The lesson every student (thread) performs: one student, one index, one add.\n// The class whiteboard (shared memory) is unused; a, b, and c live in the storeroom (GDDR6).\n__global__ void addKernel(int *c, const int *a, const int *b, int size) {\n    // Class number times class size, plus this student's place in the class.\n    int i = blockIdx.x * blockDim.x + threadIdx.x;\n    // The last class may be short: students past the end of the lists sit out.\n    if (i < size) {\n        c[i] = a[i] + b[i];\n    }\n}\n\nint main(int argc, char **argv) {\n    // Optional CLI argument to experiment with class size (e.g. 32, 64, 128, 256, 512, 1024).\n    int threadsPerBlock = (argc > 1) ? atoi(argv[1]) : 256;\n    if (threadsPerBlock <= 0 || threadsPerBlock > 1024) {\n        fprintf(stderr, \"threadsPerBlock must be in 1..1024 (got %d)\\n\", threadsPerBlock);\n        return EXIT_FAILURE;\n    }\n\n    const int size = 1000000;\n    const size_t bytes = (size_t)size * sizeof(int);\n\n    // 1. The lists start in CPU memory: a[i] = i, b[i] = 2 * i.\n    int *h_a = (int *)malloc(bytes);\n    int *h_b = (int *)malloc(bytes);\n    int *h_c = (int *)malloc(bytes);\n    for (int i = 0; i < size; i++) {\n        h_a[i] = i;\n        h_b[i] = i * 2;\n    }\n\n    // 2. Reserve space in the district storeroom (GDDR6) and copy a and b across PCIe.\n    int *dev_a = NULL, *dev_b = NULL, *dev_c = NULL;\n    CUDA_CHECK(cudaMalloc(&dev_a, bytes));\n    CUDA_CHECK(cudaMalloc(&dev_b, bytes));\n    CUDA_CHECK(cudaMalloc(&dev_c, bytes));\n    CUDA_CHECK(cudaMemcpy(dev_a, h_a, bytes, cudaMemcpyHostToDevice));\n    CUDA_CHECK(cudaMemcpy(dev_b, h_b, bytes, cudaMemcpyHostToDevice));\n\n    // 3. Launch enough classes (blocks) to cover all 1,000,000 elements.\n    // On a Tesla T4 (40 schools, 1,024 students and 16 classrooms max per school):\n    //   threadsPerBlock = 256 -> 4 classes/school (100% occupancy), 3,907 classes total.\n    //   threadsPerBlock = 32  -> 16 classes/school (50% occupancy, hits 16-room ceiling).\n    int blocksPerGrid = (size + threadsPerBlock - 1) / threadsPerBlock;\n\n    // Warmup launch\n    addKernel<<<blocksPerGrid, threadsPerBlock>>>(dev_c, dev_a, dev_b, size);\n    CUDA_CHECK(cudaGetLastError());\n    CUDA_CHECK(cudaDeviceSynchronize());\n\n    // Timed launch\n    cudaEvent_t start, stop;\n    CUDA_CHECK(cudaEventCreate(&start));\n    CUDA_CHECK(cudaEventCreate(&stop));\n    CUDA_CHECK(cudaEventRecord(start));\n    addKernel<<<blocksPerGrid, threadsPerBlock>>>(dev_c, dev_a, dev_b, size);\n    CUDA_CHECK(cudaGetLastError());\n    CUDA_CHECK(cudaEventRecord(stop));\n    CUDA_CHECK(cudaEventSynchronize(stop));\n\n    float ms = 0.0f;\n    CUDA_CHECK(cudaEventElapsedTime(&ms, start, stop));\n\n    // 4. Bring results home and verify every element.\n    CUDA_CHECK(cudaMemcpy(h_c, dev_c, bytes, cudaMemcpyDeviceToHost));\n\n    int errors = 0;\n    for (int i = 0; i < size; i++) {\n        if (h_c[i] != 3 * i) {\n            errors++;\n        }\n    }\n\n    // 2 arrays read + 1 array written = 3 * bytes of storeroom traffic.\n    double gbps = (3.0 * (double)bytes) / (ms * 1e6);\n    printf(\"vector_add: %d elements | grid=%d classes x %d students\\n\",\n           size, blocksPerGrid, threadsPerBlock);\n    printf(\"Time: %.4f ms | Effective bandwidth: %.1f GB/s\\n\", ms, gbps);\n    printf(\"Verification: c[0]=%d, c[%d]=%d | errors=%d\\n\",\n           h_c[0], size - 1, h_c[size - 1], errors);\n\n    CUDA_CHECK(cudaEventDestroy(start));\n    CUDA_CHECK(cudaEventDestroy(stop));\n    CUDA_CHECK(cudaFree(dev_a));\n    CUDA_CHECK(cudaFree(dev_b));\n    CUDA_CHECK(cudaFree(dev_c));\n    free(h_a);\n    free(h_b);\n    free(h_c);\n    return errors == 0 ? EXIT_SUCCESS : EXIT_FAILURE;\n}"}, "mm1": {"file": "matrix_multiplication_1.cu", "cmd": "nvcc -O3 -arch=sm_75 src/matrix_multiplication_1.cu -o matmul_naive && ./matmul_naive", "notes": ["<b>2D name tags.<\/b> <code>blockIdx<\/code> picks the 16 by 16 square of C, <code>threadIdx<\/code> picks the tile inside it. The hardware still sees 256 students in 8 rows of 32.", "<b>No whiteboard here either.<\/b> Each student makes 2,048 storeroom fetches (1,024 from A, 1,024 from B), even though its neighbours fetch many of the same numbers.", "<b>Per class:<\/b> 256 students \u00d7 2,048 = 524,288 fetches. Compare the tiled version.", "<b>Real verification &amp; timing:<\/b> uses non-constant inputs, double-precision CPU spot-checks, and <code>cudaEvent<\/code> GFLOPS."], "code": "#include <math.h>\n#include <stdio.h>\n#include <stdlib.h>\n#include <cuda_runtime.h>\n\n#define CUDA_CHECK(call)                                                       \\\n    do {                                                                       \\\n        cudaError_t err = (call);                                              \\\n        if (err != cudaSuccess) {                                              \\\n            fprintf(stderr, \"CUDA error at %s:%d: %s\\n\", __FILE__, __LINE__,   \\\n                    cudaGetErrorString(err));                                  \\\n            exit(EXIT_FAILURE);                                                \\\n        }                                                                      \\\n    } while (0)\n\n// One student computes one element of C.\n// A class is 16 by 16 students (256 students = 8 rows/warps).\n// The class whiteboard (shared memory) stays blank: every factor is read\n// straight from the district storeroom (A and B in GDDR6).\n__global__ void matmul_naive(float *C, const float *A, const float *B, int M, int N, int K) {\n    int row = blockIdx.y * blockDim.y + threadIdx.y;\n    int col = blockIdx.x * blockDim.x + threadIdx.x;\n\n    if (row < M && col < N) {\n        float sum = 0.0f; // running total kept on this student's desk (register)\n        // One storeroom read from A and one from B for every k.\n        // Classmates need overlapping values, but this kernel has no whiteboard to share them.\n        for (int k = 0; k < K; k++) {\n            sum += A[row * K + k] * B[k * N + col];\n        }\n        C[row * N + col] = sum;\n    }\n}\n\nstatic float cpu_ref_cell(const float *A, const float *B, int row, int col, int N, int K) {\n    double sum = 0.0;\n    for (int k = 0; k < K; k++) {\n        sum += (double)A[row * K + k] * (double)B[k * N + col];\n    }\n    return (float)sum;\n}\n\nint main() {\n    const int M = 1024, N = 1024, K = 1024;\n    const size_t bytes_A = (size_t)M * K * sizeof(float);\n    const size_t bytes_B = (size_t)K * N * sizeof(float);\n    const size_t bytes_C = (size_t)M * N * sizeof(float);\n\n    // Non-constant values so indexing or transpose bugs cannot hide behind uniform 1s.\n    float *h_A = (float *)malloc(bytes_A);\n    float *h_B = (float *)malloc(bytes_B);\n    float *h_C = (float *)malloc(bytes_C);\n    for (int r = 0; r < M; r++) {\n        for (int k = 0; k < K; k++) {\n            h_A[r * K + k] = (float)((r + k) % 7) * 0.25f;\n        }\n    }\n    for (int k = 0; k < K; k++) {\n        for (int c = 0; c < N; c++) {\n            h_B[k * N + c] = (float)((k * 3 + c) % 5) * 0.5f;\n        }\n    }\n\n    float *d_A = NULL, *d_B = NULL, *d_C = NULL;\n    CUDA_CHECK(cudaMalloc(&d_A, bytes_A));\n    CUDA_CHECK(cudaMalloc(&d_B, bytes_B));\n    CUDA_CHECK(cudaMalloc(&d_C, bytes_C));\n    CUDA_CHECK(cudaMemcpy(d_A, h_A, bytes_A, cudaMemcpyHostToDevice));\n    CUDA_CHECK(cudaMemcpy(d_B, h_B, bytes_B, cudaMemcpyHostToDevice));\n\n    // 16x16 = 256 students per class (8 rows), 64x64 = 4,096 classes across the district.\n    // On a T4 (1,024 students/school), 4 classes sit in each school at once.\n    dim3 threadsPerBlock(16, 16);\n    dim3 numBlocks((N + 15) / 16, (M + 15) / 16);\n\n    // Warmup launch\n    matmul_naive<<<numBlocks, threadsPerBlock>>>(d_C, d_A, d_B, M, N, K);\n    CUDA_CHECK(cudaGetLastError());\n    CUDA_CHECK(cudaDeviceSynchronize());\n\n    // Timed launch\n    cudaEvent_t start, stop;\n    CUDA_CHECK(cudaEventCreate(&start));\n    CUDA_CHECK(cudaEventCreate(&stop));\n    CUDA_CHECK(cudaEventRecord(start));\n    matmul_naive<<<numBlocks, threadsPerBlock>>>(d_C, d_A, d_B, M, N, K);\n    CUDA_CHECK(cudaGetLastError());\n    CUDA_CHECK(cudaEventRecord(stop));\n    CUDA_CHECK(cudaEventSynchronize(stop));\n\n    float ms = 0.0f;\n    CUDA_CHECK(cudaEventElapsedTime(&ms, start, stop));\n    CUDA_CHECK(cudaMemcpy(h_C, d_C, bytes_C, cudaMemcpyDeviceToHost));\n\n    // Spot-check corners and interior points against CPU double-precision reference.\n    const int checks[][2] = {{0, 0}, {0, N - 1}, {M - 1, 0}, {M - 1, N - 1}, {17, 42}, {511, 777}};\n    int errors = 0;\n    for (int i = 0; i < 6; i++) {\n        int r = checks[i][0], c = checks[i][1];\n        float expected = cpu_ref_cell(h_A, h_B, r, c, N, K);\n        float got = h_C[r * N + c];\n        if (fabsf(got - expected) > 1e-2f) {\n            fprintf(stderr, \"Mismatch at C[%d][%d]: got %.4f, expected %.4f\\n\", r, c, got, expected);\n            errors++;\n        }\n    }\n\n    double gflops = (2.0 * (double)M * (double)N * (double)K) / (ms * 1e6);\n    printf(\"matmul_naive (%dx%dx%d)\\n\", M, K, N);\n    printf(\"Time: %.3f ms | Throughput: %.1f GFLOPS | Spot-check errors: %d\\n\", ms, gflops, errors);\n\n    CUDA_CHECK(cudaEventDestroy(start));\n    CUDA_CHECK(cudaEventDestroy(stop));\n    CUDA_CHECK(cudaFree(d_A));\n    CUDA_CHECK(cudaFree(d_B));\n    CUDA_CHECK(cudaFree(d_C));\n    free(h_A);\n    free(h_B);\n    free(h_C);\n    return errors == 0 ? EXIT_SUCCESS : EXIT_FAILURE;\n}"}, "mm2": {"file": "matrix_multiplication_2_fast.cu", "cmd": "nvcc -O3 -arch=sm_75 src/matrix_multiplication_2_fast.cu -o matmul_tiled && ./matmul_tiled", "notes": ["<b>Two waits per strip.<\/b> The first <code>__syncthreads()<\/code> stops anyone reading a half-written board; the second stops the next strip from overwriting numbers a slower row is still reading.", "<b>Board size:<\/b> 2 tiles \u00d7 16 \u00d7 16 floats \u00d7 4 bytes = 2 KB per class. Four classes per school use 8 KB of the 64 KB, so the board is not what limits the school.", "<b>16 times fewer storeroom fetches.<\/b> Per class: 64 strips \u00d7 2 numbers \u00d7 256 students = 32,768 fetches, against 524,288 in the naive kernel. Each fetched number serves 16 students from the board.", "<b>Break it on real silicon:<\/b> compile with <code>-DSKIP_SYNC_B<\/code> to omit the second <code>__syncthreads()<\/code> and trigger real race-condition mismatches."], "code": "#include <math.h>\n#include <stdio.h>\n#include <stdlib.h>\n#include <cuda_runtime.h>\n\n#define TILE_SIZE 16\n\n#define CUDA_CHECK(call)                                                       \\\n    do {                                                                       \\\n        cudaError_t err = (call);                                              \\\n        if (err != cudaSuccess) {                                              \\\n            fprintf(stderr, \"CUDA error at %s:%d: %s\\n\", __FILE__, __LINE__,   \\\n                    cudaGetErrorString(err));                                  \\\n            exit(EXIT_FAILURE);                                                \\\n        }                                                                      \\\n    } while (0)\n\n// Same lesson as matmul_naive: one student computes one element of C.\n// This class keeps two 16x16 tiles on its whiteboard (shared memory).\n// Every student in the class can read the board; other classes cannot.\n//\n// Experiment from Lesson 2: compile with -DSKIP_SYNC_B to omit the second\n// __syncthreads() and reproduce a real shared-memory race condition.\n__global__ void matmul_tiled(float *C, const float *A, const float *B, int M, int N, int K) {\n    __shared__ float a_tile[TILE_SIZE][TILE_SIZE];\n    __shared__ float b_tile[TILE_SIZE][TILE_SIZE];\n\n    int tx = threadIdx.x, ty = threadIdx.y; // this student's seat in the 16x16 class\n    int row = blockIdx.y * TILE_SIZE + ty;\n    int col = blockIdx.x * TILE_SIZE + tx;\n    float sum = 0.0f; // running total kept on this student's desk (register)\n\n    // Walk across K in strips of TILE_SIZE. Each strip cuts storeroom reads by 16x.\n    int phases = (K + TILE_SIZE - 1) / TILE_SIZE;\n    for (int phase = 0; phase < phases; phase++) {\n        // Each student carries one A value and one B value from the storeroom to the whiteboard.\n        a_tile[ty][tx] = (row < M && phase * TILE_SIZE + tx < K)\n            ? A[row * K + phase * TILE_SIZE + tx] : 0.0f;\n        b_tile[ty][tx] = (phase * TILE_SIZE + ty < K && col < N)\n            ? B[(phase * TILE_SIZE + ty) * N + col] : 0.0f;\n\n        // Sync a: wait until every row (warp) finishes writing this strip to the whiteboard.\n        __syncthreads();\n\n        // Multiply straight from the whiteboard \u2014 zero storeroom trips inside this loop.\n        for (int i = 0; i < TILE_SIZE; i++) {\n            sum += a_tile[ty][i] * b_tile[i][tx];\n        }\n\n#ifndef SKIP_SYNC_B\n        // Sync b: wait until every row finishes reading before the next strip overwrites the board.\n        __syncthreads();\n#endif\n    }\n\n    if (row < M && col < N) {\n        C[row * N + col] = sum;\n    }\n}\n\nstatic float cpu_ref_cell(const float *A, const float *B, int row, int col, int N, int K) {\n    double sum = 0.0;\n    for (int k = 0; k < K; k++) {\n        sum += (double)A[row * K + k] * (double)B[k * N + col];\n    }\n    return (float)sum;\n}\n\nint main() {\n    const int M = 1024, N = 1024, K = 1024;\n    const size_t bytes_A = (size_t)M * K * sizeof(float);\n    const size_t bytes_B = (size_t)K * N * sizeof(float);\n    const size_t bytes_C = (size_t)M * N * sizeof(float);\n\n    float *h_A = (float *)malloc(bytes_A);\n    float *h_B = (float *)malloc(bytes_B);\n    float *h_C = (float *)malloc(bytes_C);\n    for (int r = 0; r < M; r++) {\n        for (int k = 0; k < K; k++) {\n            h_A[r * K + k] = (float)((r + k) % 7) * 0.25f;\n        }\n    }\n    for (int k = 0; k < K; k++) {\n        for (int c = 0; c < N; c++) {\n            h_B[k * N + c] = (float)((k * 3 + c) % 5) * 0.5f;\n        }\n    }\n\n    float *d_A = NULL, *d_B = NULL, *d_C = NULL;\n    CUDA_CHECK(cudaMalloc(&d_A, bytes_A));\n    CUDA_CHECK(cudaMalloc(&d_B, bytes_B));\n    CUDA_CHECK(cudaMalloc(&d_C, bytes_C));\n    CUDA_CHECK(cudaMemcpy(d_A, h_A, bytes_A, cudaMemcpyHostToDevice));\n    CUDA_CHECK(cudaMemcpy(d_B, h_B, bytes_B, cudaMemcpyHostToDevice));\n\n    dim3 threadsPerBlock(TILE_SIZE, TILE_SIZE);\n    dim3 numBlocks((N + TILE_SIZE - 1) / TILE_SIZE, (M + TILE_SIZE - 1) / TILE_SIZE);\n\n    // Warmup launch\n    matmul_tiled<<<numBlocks, threadsPerBlock>>>(d_C, d_A, d_B, M, N, K);\n    CUDA_CHECK(cudaGetLastError());\n    CUDA_CHECK(cudaDeviceSynchronize());\n\n    // Timed launch\n    cudaEvent_t start, stop;\n    CUDA_CHECK(cudaEventCreate(&start));\n    CUDA_CHECK(cudaEventCreate(&stop));\n    CUDA_CHECK(cudaEventRecord(start));\n    matmul_tiled<<<numBlocks, threadsPerBlock>>>(d_C, d_A, d_B, M, N, K);\n    CUDA_CHECK(cudaGetLastError());\n    CUDA_CHECK(cudaEventRecord(stop));\n    CUDA_CHECK(cudaEventSynchronize(stop));\n\n    float ms = 0.0f;\n    CUDA_CHECK(cudaEventElapsedTime(&ms, start, stop));\n    CUDA_CHECK(cudaMemcpy(h_C, d_C, bytes_C, cudaMemcpyDeviceToHost));\n\n    // Check 64 spread-out cells (especially helpful to catch race errors when -DSKIP_SYNC_B is used).\n    int errors = 0;\n    for (int r = 0; r < M; r += 128) {\n        for (int c = 0; c < N; c += 128) {\n            float expected = cpu_ref_cell(h_A, h_B, r, c, N, K);\n            float got = h_C[r * N + c];\n            if (fabsf(got - expected) > 1e-2f) {\n                if (errors < 5) {\n                    fprintf(stderr, \"Mismatch at C[%d][%d]: got %.4f, expected %.4f\\n\",\n                            r, c, got, expected);\n                }\n                errors++;\n            }\n        }\n    }\n\n    double gflops = (2.0 * (double)M * (double)N * (double)K) / (ms * 1e6);\n#ifdef SKIP_SYNC_B\n    printf(\"matmul_tiled [SKIP_SYNC_B ENABLED] (%dx%dx%d)\\n\", M, K, N);\n#else\n    printf(\"matmul_tiled (%dx%dx%d, TILE_SIZE=%d)\\n\", M, K, N, TILE_SIZE);\n#endif\n    printf(\"Time: %.3f ms | Throughput: %.1f GFLOPS | Checked 64 cells, errors: %d\\n\",\n           ms, gflops, errors);\n\n    CUDA_CHECK(cudaEventDestroy(start));\n    CUDA_CHECK(cudaEventDestroy(stop));\n    CUDA_CHECK(cudaFree(d_A));\n    CUDA_CHECK(cudaFree(d_B));\n    CUDA_CHECK(cudaFree(d_C));\n    free(h_A);\n    free(h_B);\n    free(h_C);\n    return errors == 0 ? EXIT_SUCCESS : EXIT_FAILURE;\n}"}};
+let activeSrc = "vec";
+function escHTML(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+function highlightLine(line) {
+  const esc = escHTML(line);
+  if (/^\s*#/.test(line)) return `<span class="pp">${esc}</span>`;
+  const cm = esc.indexOf("//");
+  if (cm === -1) return esc;
+  return esc.slice(0, cm) + `<span class="cm">${esc.slice(cm)}</span>`;
+}
+function renderSource() {
+  const s = SOURCES[activeSrc];
+  const lines = s.code.split("\n").map((l) => `<span class="l">${highlightLine(l)}</span>`).join("");
+  document.getElementById("src-view").innerHTML = `
+    <div class="qa"><section class="wide">
+      <h3>What to notice · ${s.file}</h3>
+      <ul class="checks">${s.notes.map((n) => `<li>${n}</li>`).join("")}</ul>
+      <p class="runline">Build and run on a T4: <code>${s.cmd}</code></p>
+    </section></div>
+    <div class="srccard">
+      <div class="srchead">
+        <span>src/${s.file}</span>
+        <span class="srcbtns">
+          <a href="./src/${s.file}" download style="color:var(--gold-2);font-size:12px;margin-right:6px;">Direct file →</a>
+          <button type="button" class="cycle" data-copy="src-pre">Copy</button>
+          <button type="button" class="cycle" data-download="src-pre" data-name="${s.file}">Download</button>
+        </span>
+      </div>
+      <pre class="src" id="src-pre">${lines}</pre>
+    </div>`;
+}
+document.getElementById("src-tabs").addEventListener("click", (e) => { const b = e.target.closest("[data-src]"); if (!b) return; activeSrc = b.dataset.src; document.querySelectorAll("[data-src]").forEach((x) => x.classList.toggle("on", x === b)); renderSource(); });
+document.addEventListener("click", (e) => {
+  const copy = e.target.closest("[data-copy]"), dl = e.target.closest("[data-download]");
+  if (!copy && !dl) return;
+  const pre = document.getElementById((copy || dl).dataset.copy || dl.dataset.download);
+  const text = [...pre.querySelectorAll(".l")].map((l) => l.textContent).join("\n") + "\n";
+  if (copy) {
+    const done = () => { copy.textContent = "Copied"; setTimeout(() => { copy.textContent = "Copy"; }, 1400); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, () => fallbackCopy(text, done));
+    else fallbackCopy(text, done);
+  } else {
+    const url = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
+    const a = document.createElement("a"); a.href = url; a.download = dl.dataset.name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+});
+function fallbackCopy(text, done) {
+  const t = document.createElement("textarea"); t.value = text; document.body.appendChild(t); t.select();
+  try { document.execCommand("copy"); done(); } catch (err) {}
+  t.remove();
+}
+
+/* ========================= TAB NAVIGATION ========================= */
+const TABS = { district: "tour", launch: "launch", class: "room", tags: "tags", code: "code" };
+function showTab(which) {
+  Object.entries(TABS).forEach(([key, id]) => {
+    const on = key === which;
+    document.getElementById(id).hidden = !on;
+    const btn = document.getElementById(`tab-${key}`);
+    btn.classList.toggle("on", on);
+    btn.setAttribute("aria-selected", on ? "true" : "false");
+  });
+  stopPlay(); stopRoom(); stopSim();
+  if (which === "launch") renderLaunch();
+  if (which === "class") renderRoom();
+  if (which === "tags") { renderCoalescing(); renderDivergence(); }
+  if (which === "code") renderSource();
+}
+Object.keys(TABS).forEach((key) => document.getElementById(`tab-${key}`).addEventListener("click", () => showTab(key)));
+document.addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-go-tab]");
+  if (!btn) return;
+  showTab(btn.dataset.goTab);
+  window.scrollTo({ top: 0, behavior: "smooth" });
+});
+</script>
+</body>
+</html>
