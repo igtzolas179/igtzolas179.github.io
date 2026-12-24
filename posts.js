@@ -14,6 +14,20 @@ window.SITE_CONFIG = {
 
 window.POSTS = [
   {
+    title: "Trails to Places: DDPM, Score-Based Diffusion & Flow Matching",
+    section: "Tutorials",
+    featured: true,
+    date: "2026-12-24",
+    format: "Interactive · 6 in-browser models + 3D Earth & 2D Map",
+    readTime: "30 min",
+    url: "./tutorials/diffusion-trails-to-places/index.html",
+    summary: "From Κοντορεβιθούλης dropping rice in the forest to live neural sampling in your browser. Dive from 1,293 coastal cities into Earth's core, bloom out of Null Island (0, 0) into nine countries, watch learned score sinks split across noise levels, inspect the implicit CFG classifier field, and see why 4-step Flow Matching cuts straight through Earth's mantle where DDPM zig-zags 19×.",
+    tags: ["Diffusion", "Flow Matching", "Score Matching", "Generative Models"],
+    extras: [
+      { label: "Training & PyTorch repo", url: "https://github.com/igtzolas179/diffusion-trails-to-places", external: true }
+    ]
+  },
+  {
     title: "Deep RL Fundamentals: Dynamic Programming to PPO & DQN to SAC",
     section: "Tutorials",
     featured: true,

@@ -1,0 +1,382 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Trails to Places: an interactive, intuition-first tutorial uniting DDPM, score-based diffusion, and flow matching through Earth dives and Null Island city maps.">
+  <title>Trails to Places · DDPM, Score Diffusion &amp; Flow Matching</title>
+  <link rel="stylesheet" href="vendor/katex/katex.min.css">
+  <link rel="stylesheet" href="styles.css">
+  <script src="vendor/katex/katex.min.js" defer></script>
+  <script src="vendor/katex/auto-render.min.js" defer></script>
+  <script src="client_engine.js" defer></script>
+  <script src="chapters.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
+      <a href="../../index.html" style="font-family:var(--mono);font-size:0.8rem;text-decoration:none;color:var(--soft);padding:5px 10px;border:1px solid var(--rule);border-radius:8px;">← Home</a>
+      <a class="brand" href="#home"><span class="brand-dot">✦</span> Trails to Places</a>
+    </div>
+    <nav class="site-nav" aria-label="Main navigation">
+      <a href="#home" data-route="home">Story</a>
+      <a href="#lab" data-route="lab">Interactive Lab</a>
+      <a href="#theory" data-route="theory">Score Intuition</a>
+      <a href="#unify" data-route="unify">Methods &amp; Unification</a>
+    </nav>
+    <div style="display:flex;align-items:center;gap:8px;">
+      <span id="runtime-badge" class="mode-badge" title="Active inference engine">loading…</span>
+      <button id="theme-toggle" class="theme-btn" type="button" aria-label="Toggle light or dark theme" title="Toggle light / dark theme">☀ Light</button>
+    </div>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <!-- ==================== STORY / HOME ==================== -->
+    <section id="view-home" class="view">
+      <div class="hero">
+        <div class="hero-copy">
+          <p class="eyebrow">Interactive Tutorial · DDPM · Score Diffusion · Flow Matching</p>
+          <h1>Many trails.<br>One wayfinding field.</h1>
+          <p class="lead">
+            Watch a coastal city dive into Earth's core and surface back to the sea. Watch trajectories bloom
+            out of Null Island <code>(0, 0)</code> into nine countries. Underneath both visuals—and across
+            DDPM, score diffusion, and flow matching—sits a single mathematical idea.
+          </p>
+          <div class="hero-actions">
+            <a class="btn primary" href="#lab" id="cta-lab">Open Interactive Lab →</a>
+            <a class="btn secondary" href="#theory">Read Score Intuition</a>
+          </div>
+        </div>
+        <figure class="hero-figure">
+          <svg viewBox="0 0 560 400" role="img" aria-labelledby="story-title story-desc">
+            <title id="story-title">Many trails from places toward a Gaussian cloud</title>
+            <desc id="story-desc">Three dotted trails from distant places converge into a shared Gaussian cloud, where individual stones overlap.</desc>
+            <defs>
+              <radialGradient id="cloudGrad">
+                <stop offset="0%" stop-color="#5eead4" stop-opacity="0.34"/>
+                <stop offset="65%" stop-color="#5eead4" stop-opacity="0.08"/>
+                <stop offset="100%" stop-color="#5eead4" stop-opacity="0"/>
+              </radialGradient>
+            </defs>
+            <circle cx="275" cy="205" r="122" fill="url(#cloudGrad)"/>
+            <circle cx="275" cy="205" r="46" fill="none" stroke="#5eead4" stroke-opacity="0.22" stroke-dasharray="4 6"/>
+            <g fill="none" stroke-width="3" stroke-dasharray="2 16" stroke-linecap="round">
+              <path d="M68 74 Q142 66 164 142 T260 183" stroke="#ffc67b"/>
+              <path d="M484 96 Q386 102 398 188 T292 222" stroke="#7cc7ff"/>
+              <path d="M440 340 Q402 272 338 300 T250 230" stroke="#c8a8ff"/>
+            </g>
+            <circle cx="68" cy="74" r="8" fill="#ffc67b"/>
+            <circle cx="484" cy="96" r="8" fill="#7cc7ff"/>
+            <circle cx="440" cy="340" r="8" fill="#c8a8ff"/>
+            <g fill="#5eead4">
+              <circle cx="260" cy="183" r="5"/><circle cx="292" cy="222" r="5"/><circle cx="250" cy="230" r="5"/>
+              <circle cx="284" cy="162" r="3"/><circle cx="236" cy="190" r="3"/><circle cx="312" cy="198" r="3"/>
+              <circle cx="274" cy="244" r="3"/>
+            </g>
+            <g fill="currentColor" opacity="0.72" font-family="system-ui,sans-serif" font-size="13">
+              <text x="34" y="46">Training places (coasts &amp; cities)</text>
+              <text x="176" y="366">A shared Gaussian cloud, not one point</text>
+            </g>
+          </svg>
+          <figcaption>Each stone is a noisy coordinate at a known stage. The network learns local guidance from all stones combined.</figcaption>
+        </figure>
+      </div>
+
+      <article class="story-prose">
+        <p class="eyebrow">Κοντορεβιθούλης · Hop-o’-My-Thumb in the forest</p>
+        <h2>From dropping rice on one trail to learning forest navigation</h2>
+        <p>
+          Think of the fairy tale of <strong>Κοντορεβιθούλης</strong> (<em>Hop-o’-My-Thumb</em>), who dropped grains
+          of rice along the forest paths to find his way back home. Now imagine that this did not happen just once,
+          but across thousands of days—each day his parents led him out to a different clearing in the forest, and each
+          day he left a trail of rice back toward a home village, a coastal town, or a city.
+        </p>
+        <p>
+          On Day 1, a trail of rice only teaches him one route. After thousands of days of overlapping trails, individual
+          grains blur together: standing in a clearing, he can no longer tell which day’s trail a grain belongs to.
+          Instead, he learns something far more powerful—<strong>forest navigation itself</strong>. Placed in a brand-new
+          clearing he has never visited before, he consults his learned compass: <strong>given where I am and how far
+          into the journey I am, which direction leads home?</strong> He has no assigned destination and no personal
+          trail to retrace; his path emerges purely from local guidance.
+        </p>
+        <div class="callout">
+          <strong>Why the stage of the journey matters:</strong> deep in the forest (high noise), the compass agrees on
+          broad global direction; near the edge of town (low noise), it splits into individual coastlines and cities.
+          Whether you train a denoiser (DDPM), a score field (Score Diffusion), or a velocity field (Flow Matching),
+          the optimal compass needle always points toward the <em>average clean place</em> plausible from here.
+        </div>
+      </article>
+
+      <div class="showcase-grid">
+        <button class="showcase-card" type="button" data-preset="earth-dive">
+          <span class="eyebrow">Signature Visual 01 · 3D Globe</span>
+          <h3>Dive from a city by the sea to Earth’s core</h3>
+          <p>
+            1,293 coastal locations sit on a radius-8 shell while standard Gaussian noise forms a compact cloud at
+            Earth’s kernel (radius ≈ 1.7). Watch cities dive inward through genuine Markov corruption—then surface
+            back to the coastlines with trained DDPM, Score/DDIM, or 3D Flow Matching.
+          </p>
+          <span class="card-cta">Launch Earth Dive →</span>
+        </button>
+
+        <button class="showcase-card" type="button" data-preset="null-island">
+          <span class="eyebrow">Signature Visual 02 · 2D Map</span>
+          <h3>Bloom out from Null Island (0, 0)</h3>
+          <p>
+            12,948 real cities in nine countries, uncentred so model origin is longitude 0°, latitude 0°. Watch
+            rescaled trajectories emerge from Null Island into continents—then flip to the raw Gaussian cloud,
+            Tweedie’s clean estimate, or the live learned score field.
+          </p>
+          <span class="card-cta">Launch Null Island Map →</span>
+        </button>
+
+        <button class="showcase-card" type="button" data-preset="score-sinks">
+          <span class="eyebrow">Signature Visual 03 · Vector Field</span>
+          <h3>Watch one sink split into nine countries</h3>
+          <p>
+            Inspect the learned score field <code>∇ log p_t(x)</code> directly on the world map as you scrub the
+            noise slider, or compare straight Flow Matching training bridges against curved generated ODE routes.
+          </p>
+          <span class="card-cta">Inspect Live Fields →</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- ==================== INTERACTIVE LAB ==================== -->
+    <section id="view-lab" class="view" hidden>
+      <div class="lab-top">
+        <div>
+          <p class="eyebrow" id="lab-kicker">Interactive Playground</p>
+          <h1 id="lab-title">Explore the Wayfinding Fields</h1>
+        </div>
+        <div class="preset-bar" aria-label="Quick experiment presets">
+          <span class="preset-label">Try:</span>
+          <button type="button" class="pill" data-preset="earth-dive">Earth dive → core</button>
+          <button type="button" class="pill" data-preset="earth-flow-4">4-step Flow · Earth beam</button>
+          <button type="button" class="pill" data-preset="null-island">Null Island (0,0)</button>
+          <button type="button" class="pill" data-preset="japan-cfg">Ask for Japan (CFG)</button>
+          <button type="button" class="pill" data-preset="classifier-greece">Implicit classifier (Greece)</button>
+          <button type="button" class="pill" data-preset="score-sinks">Score field sinks</button>
+          <button type="button" class="pill" data-preset="flow-bridges">Flow bridges vs ODE</button>
+        </div>
+      </div>
+
+      <div class="lab-switcher">
+        <div class="segmented" role="tablist" aria-label="Generative method">
+          <button type="button" role="tab" data-method="ddpm" aria-selected="false">01 · DDPM</button>
+          <button type="button" role="tab" data-method="score" aria-selected="true">02 · Score Diffusion (DDIM)</button>
+          <button type="button" role="tab" data-method="flow" aria-selected="false">03 · Flow Matching</button>
+        </div>
+        <div class="segmented" role="tablist" aria-label="Dataset geometry">
+          <button type="button" role="tab" data-dataset="cities" aria-selected="true">2D Map · Null Island (0, 0)</button>
+          <button type="button" role="tab" data-dataset="sphere" aria-selected="false">3D Earth · Core ↔ Coasts</button>
+        </div>
+      </div>
+
+      <div class="workspace">
+        <aside class="controls" aria-label="Experiment controls">
+          <div class="action-buttons">
+            <button id="btn-generate" class="btn primary" type="button">Generate · noise → places</button>
+            <button id="btn-corrupt" class="btn secondary" type="button">Corrupt · places → noise</button>
+          </div>
+
+          <div class="control-group" id="group-view-mode">
+            <label>Display coordinate
+              <select id="ctrl-view">
+                <option value="origin" selected>Null Island (0,0) · rescaled z_t = √ā_t · x_t</option>
+                <option value="latent">Gaussian cloud · actual x_t</option>
+                <option value="tweedie">Tweedie clean estimate · E[x₀ | x_t]</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="control-group" id="group-sphere-view" hidden>
+            <label>3D display track
+              <select id="ctrl-sphere-view">
+                <option value="latent" selected>Actual 3D states · core ↔ coasts</option>
+                <option value="tweedie">Tweedie clean estimate · E[x₀ | x_t]</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="control-group" id="group-flow-mode" hidden>
+            <label>Flow routes
+              <select id="ctrl-flow-mode">
+                <option value="field" selected>Learned neural ODE · follow u_θ(x, t)</option>
+                <option value="bridges">Training construction · straight bridges</option>
+                <option value="exact_field">Exact empirical reference · u*(x, t)</option>
+              </select>
+            </label>
+            <label>Reverse / dive mode
+              <select id="ctrl-corrupt-mode">
+                <option value="ode_reverse" selected>Reverse ODE · integrate u_θ backward (t: 1 → 0)</option>
+                <option value="bridges">Reverse straight training bridges</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="control-group" id="group-country">
+            <label>Request a country
+              <select id="ctrl-country">
+                <option value="">All nine countries (unconditional)</option>
+              </select>
+            </label>
+            <label id="wrap-guidance" hidden>
+              <span>CFG guidance <code>w</code> <strong id="val-guidance">2.0</strong></span>
+              <input id="ctrl-guidance" type="range" min="0" max="4" step="0.1" value="2.0">
+            </label>
+          </div>
+
+          <div class="control-group" id="group-eta">
+            <label>
+              <span>DDIM randomness <code>η</code> <strong id="val-eta">0.00</strong></span>
+              <input id="ctrl-eta" type="range" min="0" max="1" step="0.05" value="0">
+            </label>
+          </div>
+
+          <div class="control-group" id="group-solver" hidden>
+            <div class="two-col">
+              <label>ODE solver
+                <select id="ctrl-solver">
+                  <option value="midpoint" selected>Midpoint (2 evals)</option>
+                  <option value="euler">Euler (1 eval)</option>
+                </select>
+              </label>
+              <label>ODE steps
+                <select id="ctrl-steps">
+                  <option value="4">4</option>
+                  <option value="8">8</option>
+                  <option value="16">16</option>
+                  <option value="64">64</option>
+                  <option value="128" selected>128</option>
+                  <option value="256">256</option>
+                </select>
+              </label>
+            </div>
+          </div>
+
+          <div class="control-group" id="group-field">
+            <label class="check-row">
+              <input id="ctrl-arrows" type="checkbox">
+              <span id="arrows-text">Show learned score field ∇ log p_t(x)</span>
+            </label>
+            <label id="wrap-score-field-kind" hidden>Score field type
+              <select id="ctrl-score-field-kind">
+                <option value="learned" selected>Guided score · ∇ log p_t(x | country)</option>
+                <option value="classifier">Implicit classifier · ∇ log p(country | x_t)</option>
+              </select>
+            </label>
+            <label id="wrap-field-kind" hidden>Field source
+              <select id="ctrl-field-kind">
+                <option value="learned" selected>Learned neural velocity u_θ</option>
+                <option value="exact">Exact empirical velocity u*</option>
+              </select>
+            </label>
+            <label id="wrap-probe-level" hidden>
+              <span>Inspect field at <strong id="val-probe-level">t = 400</strong></span>
+              <input id="ctrl-probe-level" type="range" min="10" max="990" step="10" value="400">
+            </label>
+          </div>
+
+          <div class="control-group two-col">
+            <label>Samples
+              <input id="ctrl-n" type="number" min="1" max="250" step="1" value="80">
+            </label>
+            <label>Seed
+              <div class="seed-row">
+                <input id="ctrl-seed" type="number" min="0" max="4294967295" step="1" value="42">
+                <button id="btn-seed" type="button" class="icon-btn" title="New random seed" aria-label="New random seed">↻</button>
+              </div>
+            </label>
+          </div>
+
+          <div class="status-card">
+            <p id="status-line" role="status">Ready. Click Generate, Corrupt, or toggle the field overlay.</p>
+            <p id="metrics-line" class="metrics"></p>
+            <div id="landings-box" class="landings" hidden></div>
+          </div>
+
+          <button id="btn-flat-map" class="btn quiet" type="button" hidden>Open flat angular projection</button>
+        </aside>
+
+        <div class="stage-column">
+          <div class="stage" id="stage">
+            <canvas id="canvas" tabindex="0" aria-label="Interactive generative trajectory visualization"></canvas>
+            <div class="stage-tag" id="stage-tag">2D Map · Null Island (0, 0)</div>
+            <div class="stage-help" id="stage-help">Drag to pan · scroll or +/− to zoom · arrow keys to nudge</div>
+            <div class="view-tools">
+              <button id="btn-zoom-in" type="button" aria-label="Zoom in">+</button>
+              <button id="btn-zoom-out" type="button" aria-label="Zoom out">−</button>
+              <button id="btn-reset-view" type="button">Fit</button>
+            </div>
+            <div class="stage-empty" id="stage-empty">
+              Training places are plotted in gold. Press <strong>Generate</strong> or <strong>Corrupt</strong>—or enable the vector field overlay.
+            </div>
+          </div>
+
+          <div class="playback-bar">
+            <button id="btn-play" class="btn small" type="button" disabled>Play</button>
+            <button id="btn-restart" class="btn small" type="button" disabled>↶</button>
+            <input id="ctrl-frame" type="range" min="0" max="160" value="0" disabled aria-label="Trajectory stage">
+            <output id="frame-label">—</output>
+            <select id="ctrl-speed" aria-label="Playback speed">
+              <option value="0.5">0.5×</option>
+              <option value="1" selected>1×</option>
+              <option value="2">2×</option>
+            </select>
+          </div>
+
+          <div class="legend">
+            <span><i class="dot gold"></i>Training places</span>
+            <span><i class="dot teal"></i>Trajectories &amp; endpoints</span>
+            <span><i class="dot red"></i>Outside requested country (final frame)</span>
+            <span><i class="dot purple"></i>Score / velocity field arrows</span>
+          </div>
+
+          <p id="run-note" class="run-note"></p>
+
+          <div id="sphere-map-card" class="sphere-map-card" hidden>
+            <div class="sphere-map-head">
+              <div>
+                <span class="eyebrow" style="margin:0;">World Landing Map · Live Projection</span>
+                <p class="muted" style="margin:2px 0 0;font-size:0.78rem;">
+                  Shows where 3D particles project onto Earth’s coastlines (dim while inside the core, bright once they reach the radius-8 crust).
+                </p>
+              </div>
+              <button id="btn-expand-flat" class="btn small quiet" type="button">Expand ↗</button>
+            </div>
+            <canvas id="sphere-flat-canvas" aria-label="Live world map showing where 3D Earth particles land"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <article id="lab-brief" class="lab-brief"></article>
+    </section>
+
+    <!-- ==================== SCORE INTUITION ==================== -->
+    <section id="view-theory" class="view prose-page" hidden></section>
+
+    <!-- ==================== METHODS & UNIFICATION ==================== -->
+    <section id="view-unify" class="view prose-page" hidden></section>
+  </main>
+
+  <dialog id="flat-dialog" aria-labelledby="flat-title">
+    <div class="dialog-head">
+      <h2 id="flat-title">Flat angular projection of 3D Earth samples</h2>
+      <button id="btn-close-flat" class="btn small" type="button" autofocus>Close</button>
+    </div>
+    <canvas id="flat-canvas" aria-label="Equirectangular projection of 3D sphere samples"></canvas>
+    <p class="muted">
+      Projects every 3D point onto longitude and latitude. Note that angular projection discards radius:
+      check the median radius metric in the sidebar to verify how tightly samples sit on the radius-8 shell.
+    </p>
+  </dialog>
+
+  <footer class="site-footer">
+    Trails to Places (v3) · DDPM, Score-Based Diffusion &amp; Flow Matching · Single-server local app
+  </footer>
+</body>
+</html>

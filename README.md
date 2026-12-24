@@ -22,6 +22,11 @@ A zero-build, pure HTML/CSS/JS blog and interactive tutorial site — styled wit
     │       ├── vector_add.cu               # Timed & verified vector addition
     │       ├── matrix_multiplication_1.cu  # Naive global-memory matmul
     │       └── matrix_multiplication_2_fast.cu  # Tiled shared-memory matmul (+ -DSKIP_SYNC_B lab)
+    ├── diffusion-trails-to-places/
+    │   ├── index.html                      # Interactive DDPM, Score Diffusion & Flow Matching tutorial
+    │   ├── client_engine.js                # Zero-backend Float16 browser inference engine (6 neural models)
+    │   ├── assets/                         # Exported Float16 checkpoints + city/coastal GeoJSON metadata
+    │   └── vendor/katex/                   # Bundled offline KaTeX math typesetting
     └── rl-fundamentals/
         ├── index.html                      # Interactive Deep RL Fundamentals (DP → PPO & DQN → SAC)
         ├── dqn.py / double_dqn.py          # Standalone DQN / Double DQN examples
