@@ -27,6 +27,10 @@ A zero-build, pure HTML/CSS/JS blog and interactive tutorial site — styled wit
     │   ├── client_engine.js                # Zero-backend Float16 browser inference engine (6 neural models)
     │   ├── assets/                         # Exported Float16 checkpoints + city/coastal GeoJSON metadata
     │   └── vendor/katex/                   # Bundled offline KaTeX math typesetting
+    ├── nn-journalist/
+    │   ├── index.html                      # Interactive Neural Networks & GNNs (The Journalist Metaphor)
+    │   ├── styles.css / labs.js            # 6 live labs incl. in-browser Karate Club 2-layer GCN training
+    │   └── src/                            # Standalone PyTorch scripts (single_neuron.py, journalist_gcn.py)
     ├── rl-fundamentals/
     │   ├── index.html                      # Interactive Deep RL Fundamentals (DP → PPO & DQN → SAC)
     │   ├── dqn.py / double_dqn.py          # Standalone DQN / Double DQN examples
@@ -81,3 +85,4 @@ Hosted via GitHub Pages from `main` (`/ (root)`) at **[https://igtzolas179.githu
 - [Trails to Places: DDPM, Score-Based Diffusion & Flow Matching](https://igtzolas179.github.io/tutorials/diffusion-trails-to-places/)
 - [Deep RL Fundamentals](https://igtzolas179.github.io/tutorials/rl-fundamentals/)
 - [CUDA on a Tesla T4](https://igtzolas179.github.io/tutorials/cuda-on-t4/)
+- [Neural Networks as a Journalist: From Dot Products to GNNs](https://igtzolas179.github.io/tutorials/nn-journalist/)

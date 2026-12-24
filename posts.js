@@ -78,6 +78,23 @@ window.POSTS = [
       { label: "Sample code (minimalRL)", url: "./tutorials/rl-fundamentals/minimalRL/index.html" },
       { label: "Upstream minimalRL", url: "https://github.com/seungeunrho/minimalRL", external: true }
     ]
+  },
+  {
+    title: "Neural Networks as a Journalist: From Dot Products to Graph Neural Networks",
+    section: "Tutorials",
+    featured: false,
+    visual: "gnn",
+    accent: "amber",
+    date: "2026-12-24",
+    format: "Interactive · 10 steps + 6 live labs",
+    readTime: "30 min",
+    url: "./tutorials/nn-journalist/index.html",
+    summary: "One metaphor across the deep-learning stack: embeddings are profiles, dot products are questions, matrices are questionnaires, and ReLU filters negative answers. Watch a single neuron rotate its question arrow, see ReLU fold XOR space, and train a real 2-layer GCN live in your browser to separate Zachary's 34-person Karate Club from only two labeled leaders.",
+    tags: ["Neural Networks", "GNN", "GCN", "GAT", "PyTorch"],
+    extras: [
+      { label: "PyTorch GCN (.py)", url: "./tutorials/nn-journalist/src/journalist_gcn.py" },
+      { label: "Single Neuron (.py)", url: "./tutorials/nn-journalist/src/single_neuron.py" }
+    ]
   }
   // Example future post:
   // {

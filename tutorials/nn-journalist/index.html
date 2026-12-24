@@ -1,0 +1,726 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Neural Networks as a Journalist: an intuition-first interactive guide from movie embeddings and dot-product questions through a rotating single neuron and ReLU MLPs to live in-browser Graph Convolutional Networks on Zachary's Karate Club.">
+<title>Neural Networks as a Journalist: From Dot Products to Graph Neural Networks</title>
+<link rel="icon" type="image/svg+xml" href="../../favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<script src="../../site-theme.js"></script>
+<link rel="stylesheet" href="../../site-bar.css">
+<link rel="stylesheet" href="../diffusion-trails-to-places/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="./styles.css">
+<script src="../diffusion-trails-to-places/vendor/katex/katex.min.js" defer></script>
+<script src="../diffusion-trails-to-places/vendor/katex/auto-render.min.js" defer></script>
+</head>
+<body id="top" class="has-site-topbar">
+<header class="site-topbar" aria-label="Portfolio navigation">
+  <div class="site-topbar-inner">
+    <a class="site-topbar-home" href="../../index.html">← Home<span class="home-extra"> · Tutorials</span></a>
+    <nav class="site-topbar-nav" aria-label="Switch tutorial">
+      <a href="../diffusion-trails-to-places/index.html">Diffusion</a>
+      <a href="../cuda-on-t4/index.html">CUDA T4</a>
+      <a href="../tree-models-from-scratch/index.html">Tree Models</a>
+      <a href="../rl-fundamentals/index.html">Deep RL</a>
+      <a href="./index.html" aria-current="page">NN &amp; GNN</a>
+    </nav>
+    <div class="site-topbar-actions">
+      <button class="site-topbar-theme" id="theme-toggle" type="button" aria-label="Toggle light and dark theme">☾ Dark</button>
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+<nav class="toc" aria-label="Contents">
+  <span class="toc-title">Contents</span>
+  <ol>
+    <li><a href="#glance">At a glance</a></li>
+  </ol>
+  <span class="toc-part">Part 1 · Vanilla NNs</span>
+  <ol>
+    <li><a href="#questionnaire"><span class="n">1.1</span>Embeddings &amp; Questionnaire</a></li>
+    <li><a href="#single-neuron"><span class="n">1.2</span>Single Neuron (Lab)</a></li>
+    <li><a href="#deep-relu"><span class="n">1.3</span>Deep Layers &amp; ReLU (Lab)</a></li>
+    <li><a href="#cnn-bridge"><span class="n">1.4</span>MLP → CNN → GNN</a></li>
+  </ol>
+  <span class="toc-part">Part 2 · Graph NNs</span>
+  <ol>
+    <li><a href="#combine-opinions"><span class="n">2.1</span>Combining Opinions (A &amp; D)</a></li>
+    <li><a href="#karate-club"><span class="n">2.2</span>Karate Club &amp; Hops (Lab)</a></li>
+    <li><a href="#live-gcn"><span class="n">2.3</span>Live GCN Training (Lab)</a></li>
+    <li><a href="#gat-attention"><span class="n">2.4</span>From GCN to GAT (Lab)</a></li>
+    <li><a href="#pytorch-code"><span class="n">2.5</span>PyTorch Code &amp; Summary</a></li>
+  </ol>
+</nav>
+
+<main>
+  <div class="crumb" id="crumb" aria-live="polite"></div>
+
+  <header style="display:flex;flex-direction:column;gap:14px">
+    <span class="eyebrow">Neural Networks &amp; GNNs · The Journalist Metaphor</span>
+    <h1>Neural Networks as a Journalist: Learning the Right Questions</h1>
+    <p class="lede">Start with a single movie vector (<i>"Forrest Gump"</i>) and watch <b>one metaphor</b> unlock the whole deep-learning stack: a <b>dot product</b> is asking a question, a <b>matrix</b> is a questionnaire, <b>ReLU</b> ignores negative answers, and a <b>Graph Neural Network</b> simply combines questionnaire answers across friends — separating Zachary's 34-person Karate Club from <b>only two labeled leaders</b>.</p>
+  </header>
+
+  <!-- ==================== AT A GLANCE ==================== -->
+  <section id="glance">
+    <div class="big-idea">
+      <span class="bi-kicker">The Thesis in One Sentence</span>
+      <div class="bi-headline">Training a neural network is the art of learning which questions to ask — so the answers make the final decision trivial.</div>
+      <p>Every layer you meet below — from a single neuron to a Graph Convolutional Network — is just a variation on asking questions and combining answers.</p>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Math Operation</th><th>Journalist Metaphor</th><th>Plain-English Meaning</th><th>Page</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><b>Vector \(x\)</b></td>
+            <td><span class="chip accent">Subject profile</span></td>
+            <td>Numbers describing a movie, a 2D point, or a club member</td>
+            <td>Step 1.1</td>
+          </tr>
+          <tr>
+            <td><b>Dot product \(w \cdot x\)</b></td>
+            <td><span class="chip accent">One question</span></td>
+            <td><i>"How similar is \(x\) to what weight vector \(w\) looks for?"</i></td>
+            <td>Step 1.1–1.2</td>
+          </tr>
+          <tr>
+            <td><b>Matrix \(Wx\) + ReLU</b></td>
+            <td><span class="chip purple">Questionnaire + filter</span></td>
+            <td>Ask many questions at once; clamp negative similarity to 0</td>
+            <td>Step 1.3</td>
+          </tr>
+          <tr>
+            <td><b>Left-multiply \(\hat{A}H\)</b></td>
+            <td><span class="chip teal">Combine friends' answers</span></td>
+            <td><i>"Tell me your friends and I will tell you who you are"</i></td>
+            <td>Step 2.1–2.3</td>
+          </tr>
+          <tr>
+            <td><b>Attention \(\alpha_{ij}\)</b></td>
+            <td><span class="chip warn">Trustworthy sources</span></td>
+            <td>Don't average all friends equally — learn whom to listen to</td>
+            <td>Step 2.4</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="rules">
+      <div class="rule">
+        <h3>Part 1 · Vanilla Neural Nets</h3>
+        <p>Watch a single neuron rotate its question arrow \(w\) until its perpendicular boundary slices two classes apart — then watch why non-linear data needs stacked questionnaires + ReLU.</p>
+      </div>
+      <div class="rule teal">
+        <h3>Part 2 · Graph Neural Nets</h3>
+        <p>Hand the exact same questionnaire to all 34 members of Zachary's Karate Club, mix answers across friendships, and train a real 2-layer GCN live in your browser from only 2 labels.</p>
+      </div>
+      <div class="rule purple">
+        <h3>Zero-Friction PyTorch</h3>
+        <p>Every interactive lab mirrors clean, standalone pure-PyTorch scripts (<code>single_neuron.py</code> &amp; <code>journalist_gcn.py</code>) with interactive line-by-line code links.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 1.1 EMBEDDINGS & QUESTIONNAIRE ==================== -->
+  <section id="questionnaire">
+    <div class="step-head">
+      <span class="eyebrow"><b>Step 1.1</b> · Embeddings, Dot Products, Matrices &amp; ReLU</span>
+      <h2>Three building blocks: Profile → Question → Questionnaire</h2>
+    </div>
+
+    <p>Suppose someone has never seen <i>Forrest Gump</i>, so you summarize the movie with four numbers — its <b>embedding</b> \(x\):</p>
+
+    <div class="profile-cards" aria-label="Forrest Gump movie embedding">
+      <div class="profile-card"><div class="p-num">0.20</div><div class="p-lbl">Comedy</div><div class="p-note">a bit</div></div>
+      <div class="profile-card"><div class="p-num">0.40</div><div class="p-lbl">Romance</div><div class="p-note">a fair amount</div></div>
+      <div class="profile-card"><div class="p-num">0.60</div><div class="p-lbl">Drama</div><div class="p-note">a fair amount</div></div>
+      <div class="profile-card"><div class="p-num">0.90</div><div class="p-lbl">Magical Realism</div><div class="p-note">a lot</div></div>
+    </div>
+
+    <div class="rules">
+      <div class="rule">
+        <h3>1. Dot Product = One Question</h3>
+        <p>Want to ask <i>"How romantic &amp; dramatic is this movie?"</i> Pick a question vector \(q = [0, 0.9, 0.8, 0]\) and compute \(q \cdot x\). High alignment → high score.</p>
+      </div>
+      <div class="rule purple">
+        <h3>2. Matrix \(W\) = Questionnaire</h3>
+        <p>Stack \(K\) different questions as the rows of a matrix \(W\). Multiplying \(Wx\) asks <b>all \(K\) questions simultaneously</b> and returns a vector of \(K\) answers.</p>
+      </div>
+      <div class="rule teal">
+        <h3>3. ReLU = Similarity Filter</h3>
+        <p>Negative dot products mean <i>"opposite of what I asked."</i> ReLU adds simple <code>if</code> logic so neurons only fire when similarity is positive:</p>
+      </div>
+    </div>
+
+    <div class="worked-code">if how_similar &lt; 0: return 0    # ReLU(z) = max(0, z)
+else:               return how_similar</div>
+
+    <div class="try-box">
+      <span class="try-title">Try this in Lab 1</span>
+      <ol>
+        <li>Keep <b>Forrest Gump</b> selected and click <b>Anti-magic</b> — notice the raw dot product turns negative (<code>-0.91</code>).</li>
+        <li>Toggle <b>ReLU: ON / OFF</b> to watch ReLU clamp negative answers cleanly to <code>0.00</code>, while the 3-row Questionnaire \(Wx\) scores three genres at once.</li>
+      </ol>
+    </div>
+
+    <div class="lab" id="lab-questionnaire">
+      <div class="lab-head">
+        <span class="eyebrow">Interactive Lab 1 · The Movie Questionnaire</span>
+        <div class="pill-row">
+          <button type="button" class="pill-btn on" data-movie="forrest">Forrest Gump</button>
+          <button type="button" class="pill-btn" data-movie="notebook">The Notebook</button>
+          <button type="button" class="pill-btn" data-movie="superbad">Superbad</button>
+          <button type="button" class="pill-btn" data-movie="spirited">Spirited Away</button>
+          <button type="button" class="pill-btn teal on" id="q-relu-toggle">ReLU: ON</button>
+        </div>
+      </div>
+
+      <div class="lab-grid2">
+        <div>
+          <div style="font-family:var(--font-mono);font-size:12px;color:var(--muted);margin-bottom:8px;"><b>Movie Embedding \(x\)</b></div>
+          <div class="slider-list">
+            <label class="slider-row"><span>Comedy</span><input id="mv-0" type="range" min="0" max="1" step="0.05" value="0.2"><span class="num" id="mv-val-0">0.20</span></label>
+            <label class="slider-row"><span>Romance</span><input id="mv-1" type="range" min="0" max="1" step="0.05" value="0.4"><span class="num" id="mv-val-1">0.40</span></label>
+            <label class="slider-row"><span>Drama</span><input id="mv-2" type="range" min="0" max="1" step="0.05" value="0.6"><span class="num" id="mv-val-2">0.60</span></label>
+            <label class="slider-row"><span>Magical real.</span><input id="mv-3" type="range" min="0" max="1" step="0.05" value="0.9"><span class="num" id="mv-val-3">0.90</span></label>
+          </div>
+        </div>
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px;">
+            <span style="font-family:var(--font-mono);font-size:12px;color:var(--muted);"><b>Single Question \(q\)</b></span>
+            <div class="pill-row">
+              <button type="button" class="pill-btn on" data-qpreset="romdrama" style="padding:2px 8px;font-size:11px;">Rom-Drama</button>
+              <button type="button" class="pill-btn" data-qpreset="comedy" style="padding:2px 8px;font-size:11px;">Comedy</button>
+              <button type="button" class="pill-btn" data-qpreset="magical" style="padding:2px 8px;font-size:11px;">Magic</button>
+              <button type="button" class="pill-btn" data-qpreset="anti" style="padding:2px 8px;font-size:11px;">Anti-magic</button>
+            </div>
+          </div>
+          <div class="slider-list">
+            <label class="slider-row"><span>q[Comedy]</span><input id="q-0" type="range" min="-1" max="1" step="0.05" value="0.0"><span class="num" id="q-val-0">+0.00</span></label>
+            <label class="slider-row"><span>q[Romance]</span><input id="q-1" type="range" min="-1" max="1" step="0.05" value="0.9"><span class="num" id="q-val-1">+0.90</span></label>
+            <label class="slider-row"><span>q[Drama]</span><input id="q-2" type="range" min="-1" max="1" step="0.05" value="0.8"><span class="num" id="q-val-2">+0.80</span></label>
+            <label class="slider-row"><span>q[Magical]</span><input id="q-3" type="range" min="-1" max="1" step="0.05" value="0.0"><span class="num" id="q-val-3">+0.00</span></label>
+          </div>
+        </div>
+      </div>
+
+      <div class="lab-stats">
+        <div class="lab-stat"><div class="val accent" id="q-dot-val">0.84</div><div class="lbl">Raw dot product \(q \cdot x\)</div></div>
+        <div class="lab-stat"><div class="val teal" id="q-out-val">0.84</div><div class="lbl">Neuron output</div></div>
+        <div class="lab-stat"><div class="val" style="font-size:14px;padding-top:3px;" id="q-relu-status">Passed through</div><div class="lbl">Gate behavior</div></div>
+      </div>
+      <div class="eq-box" id="q-eq-box"></div>
+
+      <div>
+        <div style="font-family:var(--font-mono);font-size:12px;color:var(--muted);margin-bottom:8px;"><b>Full 3-Question Questionnaire \(W x\)</b> (3 rows asked simultaneously)</div>
+        <div id="questionnaire-rows" style="display:flex;flex-direction:column;gap:10px;"></div>
+      </div>
+    </div>
+
+    <div class="takeaway">
+      <span class="tk-lbl">Key Takeaway</span>
+      <p>Here <i>we</i> chose the question vector \(q\) by hand. Next, let's see how <b>gradient descent</b> lets a neuron discover the right question automatically.</p>
+    </div>
+  </section>
+
+  <!-- ==================== 1.2 SINGLE NEURON ==================== -->
+  <section id="single-neuron">
+    <div class="step-head">
+      <span class="eyebrow"><b>Step 1.2</b> · Training a Single Neuron via Gradient Descent</span>
+      <h2>Watch a single neuron rotate its question into place</h2>
+    </div>
+
+    <div class="big-idea teal">
+      <span class="bi-kicker">The Geometry of One Neuron</span>
+      <div class="bi-headline">The weight vector \(w\) is an arrow pointing at Class 1 — and the decision wall is always perpendicular to \(w\).</div>
+      <p>Every point on the arrow's side gets a positive dot product (\(w \cdot x > 0\)); every point behind it gets a negative dot product (\(w \cdot x < 0\)). Training simply rotates \(w\) until the wall separates the two groups.</p>
+    </div>
+
+    <p>Below is the exact dataset from <code>introduction_neural_nets.ipynb</code>: Class 0 sits along \(y = \frac{1}{3}x + \varepsilon\), and Class 1 sits along \(y = 1.5x + \varepsilon\). We intentionally start \(w\) pointing the <i>wrong</i> way so you can watch Adam swing it around.</p>
+
+    <div class="try-box">
+      <span class="try-title">Try this in Lab 2</span>
+      <ol>
+        <li>Press <b>▶ Play</b> on <b>Two Rays</b> — watch the teal arrow \(w\) swing upward into the gold cloud as the dashed perpendicular wall slices cleanly between both rays (~100% accuracy).</li>
+        <li>Now switch to <b>Concentric Rings</b> and press <b>▶ Play</b> — watch why a single straight line is mathematically stuck near 50%.</li>
+      </ol>
+    </div>
+
+    <div class="lab" id="lab-single-neuron">
+      <div class="lab-head">
+        <span class="eyebrow">Interactive Lab 2 · Rotating Question Arrow \(w\)</span>
+        <div class="pill-row">
+          <button type="button" class="pill-btn on" data-nmode="rays">Two Rays (Linear)</button>
+          <button type="button" class="pill-btn" data-nmode="rings">Concentric Rings (Non-linear)</button>
+        </div>
+      </div>
+
+      <div class="pill-row">
+        <button type="button" class="pill-btn primary" id="n-play">▶ Play</button>
+        <button type="button" class="pill-btn" id="n-step1">Step 1</button>
+        <button type="button" class="pill-btn" id="n-step50">Train 50</button>
+        <button type="button" class="pill-btn" id="n-reset">Reset</button>
+      </div>
+
+      <div class="lab-stats">
+        <div class="lab-stat"><div class="val" id="n-epoch">0</div><div class="lbl">Epoch</div></div>
+        <div class="lab-stat"><div class="val warn" id="n-loss">0.000</div><div class="lbl">BCE Loss</div></div>
+        <div class="lab-stat"><div class="val teal" id="n-acc">0%</div><div class="lbl">Accuracy</div></div>
+        <div class="lab-stat"><div class="val accent" id="n-w">[0.42, -0.25]</div><div class="lbl">Question vector \(w\)</div></div>
+      </div>
+
+      <div class="canvas-box">
+        <div class="canvas-title">
+          <span>Teal arrow = learned question \(w\) · Dashed line = boundary \(w \cdot x = 0\)</span>
+          <span>60 training points</span>
+        </div>
+        <canvas id="neuron-canvas" width="680" height="340"></canvas>
+      </div>
+      <div class="legend-row">
+        <span><i class="dot" style="background:#60a5fa"></i>Class 0 (\(y \approx \frac{1}{3}x\))</span>
+        <span><i class="dot" style="background:#f59e0b"></i>Class 1 (\(y \approx 1.5x\))</span>
+        <span><i class="dot" style="background:#5eead4"></i>Learned question vector \(w\)</span>
+      </div>
+    </div>
+
+    <div class="takeaway">
+      <span class="tk-lbl">Why one neuron hits a wall</span>
+      <p>One question only works when the data is <b>linearly separable</b> (a single straight cut exists). For XOR or Concentric Rings, we need a <b>second round of questions</b> that asks questions on the answers of the first round.</p>
+    </div>
+  </section>
+
+  <!-- ==================== 1.3 DEEP LAYERS & RELU ==================== -->
+  <section id="deep-relu">
+    <div class="step-head">
+      <span class="eyebrow"><b>Step 1.3</b> · Deep Neural Networks &amp; Non-Linearities</span>
+      <h2>Stacking questionnaires bends space until one line works</h2>
+    </div>
+
+    <div class="big-idea purple">
+      <span class="bi-kicker">What Hidden Layers Really Do</span>
+      <div class="bi-headline">Layer 1 + ReLU folds the messy input plane into a new "answer space" where the two classes become linearly separable.</div>
+      <p>Then Layer 2 is just a single boring linear question operating on those folded answers!</p>
+    </div>
+
+    <div class="math">\[ \underbrace{h \;=\; \text{ReLU}(W_1 x + b_1)}_{\text{Round 1: 6 questions + fold space}}, \qquad \underbrace{\hat{z} \;=\; w_2^\top h + b_2}_{\text{Round 2: 1 final straight cut}} \]</div>
+
+    <div class="vs-grid">
+      <div class="vs-card good">
+        <h3>With ReLU (Non-linear)</h3>
+        <p>Clamping negative answers at 0 puts a <b>crease</b> in space. Stacking creases lets 6 simple questions bend XOR and Rings apart.</p>
+      </div>
+      <div class="vs-card limit">
+        <h3>Without ReLU (Linear only)</h3>
+        <p>\(w_2^\top(W_1 x) = (W_1^\top w_2)^\top x\) collapses back into <b>one flat question</b> — depth buys you literally nothing!</p>
+      </div>
+    </div>
+
+    <div class="try-box">
+      <span class="try-title">Try this in Lab 3</span>
+      <ol>
+        <li>Keep <b>ReLU (Non-linear)</b> ON and press <b>▶ Play</b> — watch the <b>Right panel (Hidden Space)</b> pull blue and gold into two separable clusters as accuracy climbs toward 100%!</li>
+        <li>Click <b>Linear only</b> and press <b>▶ Play</b> — watch both panels stay completely flat and stuck near 50%, proving why non-linearities are mandatory.</li>
+      </ol>
+    </div>
+
+    <div class="lab" id="lab-deep-relu">
+      <div class="lab-head">
+        <span class="eyebrow">Interactive Lab 3 · ReLU Space Folding (2 → 6 → 1 MLP)</span>
+        <div class="pill-row">
+          <button type="button" class="pill-btn on" data-mlpdata="xor">XOR Quadrants</button>
+          <button type="button" class="pill-btn" data-mlpdata="rings">Concentric Rings</button>
+          <button type="button" class="pill-btn teal on" data-mlpact="relu">ReLU (Non-linear)</button>
+          <button type="button" class="pill-btn" data-mlpact="linear">Linear only</button>
+        </div>
+      </div>
+
+      <div class="pill-row">
+        <button type="button" class="pill-btn primary" id="mlp-play">▶ Play</button>
+        <button type="button" class="pill-btn" id="mlp-step">Train 40</button>
+        <button type="button" class="pill-btn" id="mlp-reset">Reset</button>
+      </div>
+
+      <div class="lab-stats">
+        <div class="lab-stat"><div class="val" id="mlp-epoch">0</div><div class="lbl">Epoch</div></div>
+        <div class="lab-stat"><div class="val warn" id="mlp-loss">0.693</div><div class="lbl">BCE Loss</div></div>
+        <div class="lab-stat"><div class="val teal" id="mlp-acc">50%</div><div class="lbl">Accuracy</div></div>
+      </div>
+
+      <div class="lab-grid2">
+        <div class="canvas-box">
+          <div class="canvas-title"><span>Input Space \((x_1, x_2)\)</span><span>Live decision boundary</span></div>
+          <canvas id="mlp-input-canvas" width="320" height="280"></canvas>
+        </div>
+        <div class="canvas-box">
+          <div class="canvas-title"><span>Hidden Questionnaire Space</span><span>After Layer 1 + ReLU</span></div>
+          <canvas id="mlp-hidden-canvas" width="320" height="280"></canvas>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 1.4 MLP -> CNN -> GNN BRIDGE ==================== -->
+  <section id="cnn-bridge">
+    <div class="step-head">
+      <span class="eyebrow"><b>Step 1.4</b> · One Metaphor Across Architectures</span>
+      <h2>From MLPs to CNNs to Graph Neural Networks</h2>
+    </div>
+
+    <div class="big-idea">
+      <span class="bi-kicker">The Bridge from Part 1 to Part 2</span>
+      <div class="bi-headline">Every major architecture asks the same dot-product questions — only the neighborhood changes.</div>
+      <p>MLPs ask one global questionnaire. CNNs slide a local stencil across a tidy pixel grid. GNNs pass a shared questionnaire across arbitrary friendships.</p>
+    </div>
+
+    <div class="mini-diagram" aria-label="Comparison of MLP, CNN, and GNN neighborhoods">
+      <svg viewBox="0 0 680 210" role="img">
+        <rect width="680" height="210" fill="#0b1019"/>
+        <!-- 1. MLP -->
+        <rect x="14" y="14" width="202" height="182" rx="10" fill="#111827" stroke="#243148"/>
+        <text x="28" y="36" fill="#60a5fa" font-family="JetBrains Mono,monospace" font-size="11" font-weight="700">1. MLP (Vanilla NN)</text>
+        <text x="28" y="52" fill="#94a3b8" font-family="JetBrains Mono,monospace" font-size="9.5">Fixed vector · global Q</text>
+        <g stroke="#334155" stroke-width="1.2">
+          <line x1="56" y1="84" x2="116" y2="84"/><line x1="56" y1="84" x2="116" y2="122"/><line x1="56" y1="84" x2="116" y2="160"/>
+          <line x1="56" y1="122" x2="116" y2="84"/><line x1="56" y1="122" x2="116" y2="122"/><line x1="56" y1="122" x2="116" y2="160"/>
+          <line x1="56" y1="160" x2="116" y2="84"/><line x1="56" y1="160" x2="116" y2="122"/><line x1="56" y1="160" x2="116" y2="160"/>
+          <line x1="116" y1="84" x2="174" y2="122"/><line x1="116" y1="122" x2="174" y2="122"/><line x1="116" y1="160" x2="174" y2="122"/>
+        </g>
+        <circle cx="56" cy="84" r="7" fill="#60a5fa"/><circle cx="56" cy="122" r="7" fill="#60a5fa"/><circle cx="56" cy="160" r="7" fill="#60a5fa"/>
+        <circle cx="116" cy="84" r="7" fill="#c084fc"/><circle cx="116" cy="122" r="7" fill="#c084fc"/><circle cx="116" cy="160" r="7" fill="#c084fc"/>
+        <circle cx="174" cy="122" r="8" fill="#5eead4"/>
+
+        <!-- 2. CNN -->
+        <rect x="239" y="14" width="202" height="182" rx="10" fill="#111827" stroke="#243148"/>
+        <text x="253" y="36" fill="#c084fc" font-family="JetBrains Mono,monospace" font-size="11" font-weight="700">2. CNN (Images)</text>
+        <text x="253" y="52" fill="#94a3b8" font-family="JetBrains Mono,monospace" font-size="9.5">Regular grid · local stencil</text>
+        <g fill="#1c273b" stroke="#334155">
+          <rect x="278" y="70" width="24" height="24" rx="3"/><rect x="306" y="70" width="24" height="24" rx="3"/><rect x="334" y="70" width="24" height="24" rx="3"/><rect x="362" y="70" width="24" height="24" rx="3"/>
+          <rect x="278" y="98" width="24" height="24" rx="3"/><rect x="306" y="98" width="24" height="24" rx="3"/><rect x="334" y="98" width="24" height="24" rx="3"/><rect x="362" y="98" width="24" height="24" rx="3"/>
+          <rect x="278" y="126" width="24" height="24" rx="3"/><rect x="306" y="126" width="24" height="24" rx="3"/><rect x="334" y="126" width="24" height="24" rx="3"/><rect x="362" y="126" width="24" height="24" rx="3"/>
+          <rect x="278" y="154" width="24" height="24" rx="3"/><rect x="306" y="154" width="24" height="24" rx="3"/><rect x="334" y="154" width="24" height="24" rx="3"/><rect x="362" y="154" width="24" height="24" rx="3"/>
+        </g>
+        <rect x="303" y="95" width="86" height="86" rx="5" fill="rgba(192,132,252,0.16)" stroke="#c084fc" stroke-width="2"/>
+        <rect x="334" y="126" width="24" height="24" rx="3" fill="#c084fc"/>
+
+        <!-- 3. GNN -->
+        <rect x="464" y="14" width="202" height="182" rx="10" fill="#111827" stroke="#0d9488"/>
+        <text x="478" y="36" fill="#5eead4" font-family="JetBrains Mono,monospace" font-size="11" font-weight="700">3. GNN (Graphs)</text>
+        <text x="478" y="52" fill="#94a3b8" font-family="JetBrains Mono,monospace" font-size="9.5">Irregular friends · mix answers</text>
+        <g stroke="#334155" stroke-width="1.6">
+          <line x1="564" y1="122" x2="508" y2="86" stroke="#f59e0b"/>
+          <line x1="564" y1="122" x2="618" y2="82" stroke="#f59e0b"/>
+          <line x1="564" y1="122" x2="516" y2="164" stroke="#f59e0b"/>
+          <line x1="564" y1="122" x2="626" y2="154" stroke="#f59e0b"/>
+          <line x1="508" y1="86" x2="618" y2="82"/>
+          <line x1="618" y1="82" x2="626" y2="154"/>
+        </g>
+        <circle cx="508" cy="86" r="8" fill="#60a5fa"/><circle cx="618" cy="82" r="8" fill="#2dd4bf"/>
+        <circle cx="516" cy="164" r="8" fill="#60a5fa"/><circle cx="626" cy="154" r="8" fill="#2dd4bf"/>
+        <circle cx="564" cy="122" r="11" fill="#f59e0b" stroke="#fef3c7" stroke-width="2"/>
+      </svg>
+    </div>
+
+    <div class="analogy">
+      <span class="eyebrow">CNN Stencils → Graph Neighborhoods</span>
+      <p>A CNN filter is a small <b>stencil</b> asking <i>"How similar is this 3×3 image patch to my template?"</i> — every pixel neatly has 8 grid neighbors. On a social network, molecule, or citation graph, one person might have <b>1 friend</b> and another might have <b>17 friends</b>. Let's see how matrix multiplication handles irregular friendships effortlessly.</p>
+    </div>
+  </section>
+
+  <!-- ==================== 2.1 COMBINING OPINIONS ==================== -->
+  <section id="combine-opinions">
+    <div class="step-head">
+      <span class="eyebrow"><b>Step 2.1</b> · Matrix-Matrix Multiplication on Graphs</span>
+      <h2>Combining opinions: left-multiplying by the graph</h2>
+    </div>
+
+    <div class="big-idea teal">
+      <span class="bi-kicker">Greek Proverb · The Heart of Graph Neural Networks</span>
+      <div class="bi-headline">"Tell me your friends, and I will tell you who you are."</div>
+      <p>Right-multiplying by \(W\) asks every node the same questionnaire. Left-multiplying by the graph matrix \(A\) combines the answers of each node's friends!</p>
+    </div>
+
+    <p><b>Concrete 3-person example:</b> Suppose Alice, Mary, and Rahul each fill out the same 2-question questionnaire, giving us a \(3 \times 2\) answer table \(H = XW\):</p>
+    <div class="worked-code">H = [ Alice's answers ]   ← row 0
+    [ Mary's  answers ]   ← row 1
+    [ Rahul's answers ]   ← row 2
+
+Suppose Mary is friends with BOTH Alice and Rahul → her row in Adjacency A is [1, 0, 1].
+Left-multiplying row [1, 0, 1] · H  =  1·(Alice) + 0·(Mary) + 1·(Rahul)  =  Alice + Rahul!</div>
+
+    <p>Notice the two tiny bugs in raw \(A\) — and the two fixes that turn it into the exact <b>GCN layer</b> (Kipf &amp; Welling, 2017):</p>
+
+    <div class="vs-grid">
+      <div class="vs-card limit">
+        <h3>Fix 1 · Add Self-Loops (\(\tilde{A} = A + I\))</h3>
+        <p>In raw <code>[1, 0, 1]</code>, Mary forgot her <b>own</b> answers! Adding the identity matrix \(I\) turns her row into <code>[1, 1, 1]</code> so she mixes her own opinion with her friends'.</p>
+      </div>
+      <div class="vs-card good">
+        <h3>Fix 2 · Degree Normalization (\(\tilde{D}^{-1/2} \tilde{A} \tilde{D}^{-1/2}\))</h3>
+        <p>A hub with 17 friends sums 18 rows while a shy member sums 2. Dividing symmetrically by \(\sqrt{\tilde{d}_i \tilde{d}_j}\) keeps every node on the same numerical scale.</p>
+      </div>
+    </div>
+
+    <div class="math">\[ H^{(l+1)} \;=\; \sigma\!\left(\;\underbrace{\tilde{D}^{-1/2}\,\tilde{A}\,\tilde{D}^{-1/2}}_{\text{2. Mix answers across friends + self}}\;\underbrace{H^{(l)}\,W^{(l)}}_{\text{1. Hand everyone questionnaire } W^{(l)}}\;\right) \]</div>
+
+    <div class="takeaway">
+      <span class="tk-lbl">Remember this two-step dance</span>
+      <p><b>Step A (Right multiply \(H W\)):</b> every node independently answers the shared questionnaire. <b>Step B (Left multiply \(\hat{A} \cdot\)):</b> every node averages its answers with its friends'. That is the entire GCN equation!</p>
+    </div>
+  </section>
+
+  <!-- ==================== 2.2 KARATE CLUB & HOPS ==================== -->
+  <section id="karate-club">
+    <div class="step-head">
+      <span class="eyebrow"><b>Step 2.2</b> · Zachary's Karate Club (1977)</span>
+      <h2>One layer = 1 hop · Two layers = 2 hops</h2>
+    </div>
+
+    <div class="big-idea warn">
+      <span class="bi-kicker">Why Depth Means Distance on a Graph</span>
+      <div class="bi-headline">1 GCN layer lets you hear your direct friends. 2 GCN layers let you hear friends-of-friends — reaching most of the club!</div>
+      <p>In Wayne Zachary's 34-member karate club (78 friendships), a conflict between instructor <b>Mr. Hi (Node 0)</b> and administrator <b>Officer John A. (Node 33)</b> split the club into two factions.</p>
+    </div>
+
+    <div class="try-box">
+      <span class="try-title">Try this in Lab 4</span>
+      <ol>
+        <li>Click <b>Node 8 (Boundary!)</b> — it sits right between both leaders and reaches <b>25 of 34 members</b> in just 2 hops!</li>
+        <li>Toggle from <b>GCN \(\tilde{D}^{-1/2}\tilde{A}\tilde{D}^{-1/2}\)</b> to <b>Raw sum \(A+I\)</b> and watch the <b>Hub #33 / Leaf #11 scale</b> explode from <code>2.41×</code> to <b><code>9.00×</code></b>.</li>
+      </ol>
+    </div>
+
+    <div class="lab" id="lab-karate-explorer">
+      <div class="lab-head">
+        <span class="eyebrow">Interactive Lab 4 · Click Any Karate Club Member</span>
+        <div class="pill-row">
+          <button type="button" class="pill-btn teal on" data-norm="sym_tilde">D̃⁻¹/² Ã D̃⁻¹/² (GCN)</button>
+          <button type="button" class="pill-btn" data-norm="raw_tilde">Ã = A + I (Raw sum)</button>
+          <button type="button" class="pill-btn" data-norm="raw_no_self">A (No self-loop)</button>
+        </div>
+      </div>
+
+      <div class="pill-row">
+        <span style="font-family:var(--font-mono);font-size:11.5px;color:var(--muted);">Quick inspect:</span>
+        <button type="button" class="pill-btn" data-picknode="0">Node 0 (Mr. Hi · hub)</button>
+        <button type="button" class="pill-btn" data-picknode="8">Node 8 (Boundary!)</button>
+        <button type="button" class="pill-btn" data-picknode="11">Node 11 (Leaf · deg 1)</button>
+        <button type="button" class="pill-btn" data-picknode="33">Node 33 (Officer · hub)</button>
+      </div>
+
+      <div class="lab-stats">
+        <div class="lab-stat"><div class="val warn" id="exp-node">#8</div><div class="lbl">Selected member</div></div>
+        <div class="lab-stat"><div class="val" id="exp-deg">5 friends</div><div class="lbl">1-hop degree</div></div>
+        <div class="lab-stat"><div class="val teal" id="exp-hop2">25 / 34</div><div class="lbl">2-hop club reach</div></div>
+        <div class="lab-stat"><div class="val purple" id="exp-ratio">2.41×</div><div class="lbl">Hub #33 / Leaf #11 scale</div></div>
+      </div>
+
+      <div class="canvas-box">
+        <div class="canvas-title">
+          <span>Click any node to see its 1-hop (amber) &amp; 2-hop (teal) receptive field</span>
+          <span>34 nodes · 78 edges</span>
+        </div>
+        <canvas id="karate-explorer-canvas" width="680" height="360" style="cursor:pointer;"></canvas>
+      </div>
+      <div class="eq-box" id="exp-detail"></div>
+    </div>
+  </section>
+
+  <!-- ==================== 2.3 LIVE GCN TRAINING ==================== -->
+  <section id="live-gcn">
+    <div class="step-head">
+      <span class="eyebrow"><b>Step 2.3</b> · Semi-Supervised Learning Live in Your Browser</span>
+      <h2>Label only TWO leaders — watch all 34 members self-organize</h2>
+    </div>
+
+    <div class="fact-strip" aria-label="Semi-supervised setup">
+      <div class="fact-cell"><strong class="accent">34 members</strong><span>Zero handcrafted features (one-hot IDs \(X = I_{34}\))</span></div>
+      <div class="fact-cell"><strong class="warn">Only 2 labels</strong><span>Node 0 (Mr. Hi) &amp; Node 33 (Officer) · 32 set to <code>-1</code></span></div>
+      <div class="fact-cell"><strong class="teal">360 weights</strong><span>2-layer <code>JournalistNetwork(34 → 10 → 2)</code> running live</span></div>
+    </div>
+
+    <p>How can a network classify <b>32 unlabeled people</b> it was never graded on? Because the <b>same questionnaires \(W_1, W_2\) are shared across every node</b> — and gradients from just Nodes 0 and 33 flow backward through \(\hat{A}\) into their 1-hop and 2-hop neighbors, pulling each faction cleanly to opposite sides of the dashed boundary!</p>
+
+    <div class="try-box">
+      <span class="try-title">3 experiments to try in Lab 5</span>
+      <ol>
+        <li>Press <b>▶ Play Training</b> right away — watch the <b>Right panel (2D embeddings)</b> pull the blue and teal factions apart and reach <b>94–100% accuracy</b> from just 2 labeled leaders!</li>
+        <li>Switch Output layer to <b>2021 ReLU-on-logits</b> and press <b>▶ Play</b> — see how putting ReLU before Cross-Entropy smashes every node into the top-right quadrant.</li>
+        <li>Switch Norm to <b>A + I (unnormalized)</b> — see how hub-dominated gradients slow down and distort the separation.</li>
+      </ol>
+    </div>
+
+    <div class="lab" id="lab-gcn-train">
+      <div class="lab-head">
+        <span class="eyebrow">Interactive Lab 5 · Live 2-Layer GCN (34 → 10 → 2)</span>
+        <div class="pill-row">
+          <button type="button" class="pill-btn primary" id="gcn-play">▶ Play Training</button>
+          <button type="button" class="pill-btn" id="gcn-step1">Step 1</button>
+          <button type="button" class="pill-btn" id="gcn-step25">Train 25</button>
+          <button type="button" class="pill-btn" id="gcn-reset">Reset</button>
+        </div>
+      </div>
+
+      <div class="pill-row">
+        <span style="font-family:var(--font-mono);font-size:11.5px;color:var(--muted);">Output layer:</span>
+        <button type="button" class="pill-btn teal on" data-gcnrelu="no">Clean linear logits</button>
+        <button type="button" class="pill-btn" data-gcnrelu="yes">2021 ReLU-on-logits</button>
+        <span style="font-family:var(--font-mono);font-size:11.5px;color:var(--muted);margin-left:6px;">Norm:</span>
+        <button type="button" class="pill-btn on" data-gcnnorm="sym_tilde">D̃⁻¹/² Ã D̃⁻¹/²</button>
+        <button type="button" class="pill-btn" data-gcnnorm="sym_2021">D⁻¹/² Ã D⁻¹/²</button>
+        <button type="button" class="pill-btn" data-gcnnorm="raw_tilde">A + I</button>
+        <span style="font-family:var(--font-mono);font-size:11.5px;color:var(--muted);margin-left:6px;">Labels:</span>
+        <button type="button" class="pill-btn on" data-gcnlbl="two">2 leaders</button>
+        <button type="button" class="pill-btn" data-gcnlbl="four">4 members</button>
+      </div>
+
+      <div class="lab-stats">
+        <div class="lab-stat"><div class="val" id="gcn-epoch">0</div><div class="lbl">Epoch</div></div>
+        <div class="lab-stat"><div class="val warn" id="gcn-loss">0.6931</div><div class="lbl">Cross-Entropy (labeled only)</div></div>
+        <div class="lab-stat"><div class="val teal" id="gcn-acc">17/34 (50%)</div><div class="lbl">Full-club accuracy</div></div>
+        <div class="lab-stat"><div class="val accent" id="gcn-lbls">2 / 34</div><div class="lbl">Labeled nodes used</div></div>
+      </div>
+
+      <div class="lab-grid2">
+        <div class="canvas-box">
+          <div class="canvas-title"><span>Predicted Club Factions</span><span>Gold ring = labeled · Red = miss</span></div>
+          <canvas id="gcn-graph-canvas" width="360" height="290"></canvas>
+        </div>
+        <div class="canvas-box">
+          <div class="canvas-title"><span>2D Learned Embeddings</span><span>True color · Dashed = boundary</span></div>
+          <canvas id="gcn-embed-canvas" width="360" height="290"></canvas>
+        </div>
+      </div>
+      <div class="legend-row">
+        <span><i class="dot" style="background:#60a5fa"></i>Mr. Hi faction (0)</span>
+        <span><i class="dot" style="background:#2dd4bf"></i>Officer John A. faction (1)</span>
+        <span><i class="dot" style="background:#fbbf24"></i>Labeled leader</span>
+        <span><i class="dot" style="background:#fb7185"></i>Misclassified</span>
+      </div>
+    </div>
+
+    <div class="note-fix">
+      <span class="eyebrow">Two practical PyTorch lessons highlighted above</span>
+      <p><b>1. Never put <code>ReLU</code> on final logits before <code>CrossEntropyLoss</code>:</b> logits must be free to go negative so class scores spread cleanly across all four quadrants.<br>
+      <b>2. Normalize with \(\tilde{D}\) of \(\tilde{A} = A + I\), not \(D\) of \(A\):</b> once you add self-loops, each node's effective degree increases by \(+1\).</p>
+    </div>
+  </section>
+
+  <!-- ==================== 2.4 FROM GCN TO GAT ==================== -->
+  <section id="gat-attention">
+    <div class="step-head">
+      <span class="eyebrow"><b>Step 2.4</b> · Beyond Fixed Neighbor Weights</span>
+      <h2>Disadvantage of GCN — introducing Attention (GAT)</h2>
+    </div>
+
+    <div class="big-idea purple">
+      <span class="bi-kicker">From Equal Friends to Trusted Sources</span>
+      <div class="bi-headline">GCN freezes how much you listen to each friend using only node degrees. GAT lets every node learn whom to trust.</div>
+      <p>On boundary member <b>Node 8</b> (friends with both Mr. Hi's side <code>0, 2</code> and Officer John A.'s side <code>30, 32, 33</code>), learning which friends' answers actually match yours makes all the difference.</p>
+    </div>
+
+    <div class="vs-grid">
+      <div class="vs-card limit">
+        <h3>GCN (Static Topology Weights)</h3>
+        <p>Weight \(1/\sqrt{\tilde{d}_i\tilde{d}_j}\) depends <b>only on friend counts</b> — two neighbors with the same degree always get identical say, even if one disagrees with you.</p>
+      </div>
+      <div class="vs-card good">
+        <h3>GAT (Learned Attention \(\alpha_{ij}\))</h3>
+        <p>Computes a softmax score \(\alpha_{ij}\) from <b>both nodes' features</b> \([Wh_i \| Wh_j]\), letting the journalist amplify relevant neighbors and mute noisy ones.</p>
+      </div>
+    </div>
+
+    <div class="math">\[ \alpha_{ij} \;=\; \frac{\exp\!\big(\text{LeakyReLU}(a^\top [W h_i \,\|\, W h_j])\big)}{\sum_{k \in \mathcal{N}(i)} \exp\!\big(\text{LeakyReLU}(a^\top [W h_i \,\|\, W h_k])\big)}, \qquad h_i' \;=\; \sigma\!\left(\sum_{j \in \mathcal{N}(i)} \alpha_{ij}\, W h_j\right) \]</div>
+
+    <div class="try-box">
+      <span class="try-title">Try this in Lab 6</span>
+      <p style="margin:0;">Drag <b>Affinity → Officer</b> from <code>+0.85</code> down to <code>-1.20</code> and raise <b>Attention sharpness</b>: watch <b>GAT</b> smoothly pivot Node 8's attention between factions while <b>GCN</b> stays completely frozen.</p>
+    </div>
+
+    <div class="lab" id="lab-gat">
+      <div class="lab-head">
+        <span class="eyebrow">Interactive Lab 6 · GCN vs. GAT on Boundary Member Node 8</span>
+      </div>
+      <div class="slider-list">
+        <label class="slider-row"><span>Affinity → Officer</span><input id="gat-officer" type="range" min="-1.5" max="1.5" step="0.05" value="0.85"><span class="num" id="gat-officer-val">+0.85</span></label>
+        <label class="slider-row"><span>Attention sharpness</span><input id="gat-sharp" type="range" min="0.5" max="3.0" step="0.1" value="1.6"><span class="num" id="gat-sharp-val">1.6×</span></label>
+      </div>
+      <div id="gat-rows"></div>
+      <div class="eq-box" id="gat-summary"></div>
+    </div>
+  </section>
+
+  <!-- ==================== 2.5 PYTORCH CODE & SUMMARY ==================== -->
+  <section id="pytorch-code">
+    <div class="step-head">
+      <span class="eyebrow"><b>Step 2.5</b> · Standalone Pure PyTorch</span>
+      <h2>Inside <code>journalist_gcn.py</code> — hover any step to trace the code</h2>
+    </div>
+    <p>Everything in this tutorial runs with plain PyTorch — zero <code>visdom</code> server or <code>torch_geometric</code> installation needed. Download and run either standalone script directly: <a href="./src/single_neuron.py">single_neuron.py</a> or <a href="./src/journalist_gcn.py">journalist_gcn.py</a>.</p>
+
+    <div data-band-group="gcn-code" style="display:flex;flex-direction:column;gap:14px;">
+      <div class="src">
+        <div class="src-head">
+          <span>src/journalist_gcn.py · core model &amp; semi-supervised loop</span>
+          <a href="./src/journalist_gcn.py">Open full file ↗</a>
+        </div>
+        <div class="src-body">
+          <div class="src-line band-0" data-band="0"><span class="ln">38</span><span class="tx">A_tilde = A + torch.eye(num_nodes)                  <span class="cm"># keep your own opinion</span></span></div>
+          <div class="src-line band-0" data-band="0"><span class="ln">41</span><span class="tx">deg_tilde = A_tilde.sum(dim=1)</span></div>
+          <div class="src-line band-0" data-band="0"><span class="ln">42</span><span class="tx">inv_sqrt_deg = torch.diag(deg_tilde.pow(-0.5))</span></div>
+          <div class="src-line band-0" data-band="0"><span class="ln">43</span><span class="tx">A_hat = inv_sqrt_deg @ A_tilde @ inv_sqrt_deg       <span class="cm"># symmetric normalization</span></span></div>
+          <div class="src-line"><span class="ln">46</span><span class="tx">class JournalistNetwork(nn.Module):</span></div>
+          <div class="src-line band-1" data-band="1"><span class="ln">53</span><span class="tx">    self.questionnaire_1 = nn.Linear(34, 10)        <span class="cm"># 10 questions per member</span></span></div>
+          <div class="src-line band-1" data-band="1"><span class="ln">54</span><span class="tx">    self.questionnaire_2 = nn.Linear(10, 2)         <span class="cm"># 2 final faction logits</span></span></div>
+          <div class="src-line"><span class="ln">57</span><span class="tx">    def forward(self, X, A_hat):</span></div>
+          <div class="src-line band-2" data-band="2"><span class="ln">59</span><span class="tx">        h = self.questionnaire_1(X)                 <span class="cm"># ask Round 1 questions</span></span></div>
+          <div class="src-line band-2" data-band="2"><span class="ln">60</span><span class="tx">        h = A_hat @ h                               <span class="cm"># mix with 1-hop friends</span></span></div>
+          <div class="src-line band-2" data-band="2"><span class="ln">61</span><span class="tx">        h = self.relu(h)                            <span class="cm"># filter negative answers</span></span></div>
+          <div class="src-line band-3" data-band="3"><span class="ln">64</span><span class="tx">        logits = self.questionnaire_2(h)            <span class="cm"># ask Round 2 questions</span></span></div>
+          <div class="src-line band-3" data-band="3"><span class="ln">65</span><span class="tx">        logits = A_hat @ logits                     <span class="cm"># 2-hop friend mixing</span></span></div>
+          <div class="src-line band-3" data-band="3"><span class="ln">66</span><span class="tx">        return logits                               <span class="cm"># no final ReLU!</span></span></div>
+          <div class="src-line band-4" data-band="4"><span class="ln">75</span><span class="tx">target_grouping = torch.full((34,), -1)             <span class="cm"># ignore unlabeled nodes</span></span></div>
+          <div class="src-line band-4" data-band="4"><span class="ln">76</span><span class="tx">target_grouping[0], target_grouping[33] = 0, 1      <span class="cm"># ONLY 2 leaders labeled</span></span></div>
+          <div class="src-line band-5" data-band="5"><span class="ln">81</span><span class="tx">criterion = nn.CrossEntropyLoss(ignore_index=-1)</span></div>
+          <div class="src-line band-5" data-band="5"><span class="ln">84</span><span class="tx">loss = criterion(model(X, A_hat), target_grouping)</span></div>
+        </div>
+      </div>
+
+      <ul class="map">
+        <li class="band-0" data-band="0"><span class="lref">L38–43</span><span><b>Graph operator \(\hat{A}\):</b> add self-loops (\(\tilde{A}=A+I\)) and normalize symmetrically with \(\tilde{D}^{-1/2}\) so 17-friend hubs and 1-friend leaves stay on the same scale.</span></li>
+        <li class="band-1" data-band="1"><span class="lref">L53–54</span><span><b>Shared questionnaires:</b> every club member gets the exact same two linear layers (\(34 \to 10 \to 2\)), totaling just 360 learnable weights.</span></li>
+        <li class="band-2" data-band="2"><span class="lref">L59–61</span><span><b>Round 1 interview + 1-hop mixing:</b> each member answers 10 questions, averages with direct friends via <code>A_hat @ h</code>, and zeroes out negative responses via ReLU.</span></li>
+        <li class="band-3" data-band="3"><span class="lref">L64–66</span><span><b>Round 2 interview + 2-hop mixing:</b> asking follow-up questions on 1-hop summaries expands each node's receptive field to friends-of-friends — returning unconstrained logits for cross-entropy.</span></li>
+        <li class="band-4" data-band="4"><span class="lref">L75–76</span><span><b>Semi-supervised mask:</b> only Mr. Hi (<code>0</code>) and Officer John A. (<code>33</code>) receive ground-truth labels; the remaining 32 members are set to <code>-1</code>.</span></li>
+        <li class="band-5" data-band="5"><span class="lref">L81–84</span><span><b>Training signal:</b> <code>ignore_index=-1</code> computes loss purely on nodes 0 and 33, yet backprop updates the shared questionnaires \(W_1, W_2\) through their entire 2-hop neighborhoods.</span></li>
+      </ul>
+    </div>
+
+    <div class="big-idea teal">
+      <span class="bi-kicker">The Whole Mental Model in 5 Lines</span>
+      <div class="bi-headline">One journalist metaphor connects the entire deep-learning stack</div>
+      <p>
+        <b>1.</b> A <b>dot product</b> asks one similarity question (\(w \cdot x\)); gradient descent rotates \(w\) into place.<br>
+        <b>2.</b> A <b>matrix + ReLU</b> asks a whole questionnaire and folds non-linear space until a final straight cut works.<br>
+        <b>3.</b> A <b>CNN</b> slides small stencil questions over regular pixel grids.<br>
+        <b>4.</b> A <b>GCN</b> hands the same questionnaire to every graph node and left-multiplies by \(\hat{A}\) to mix friends' answers.<br>
+        <b>5.</b> A <b>GAT</b> upgrades fixed degree averaging into learned attention \(\alpha_{ij}\) — choosing which friends to trust.
+      </p>
+    </div>
+  </section>
+
+  <nav class="pager" id="pager" aria-label="Previous and next page"></nav>
+</main>
+</div>
+
+<button class="to-top" type="button" aria-label="Back to top" onclick="window.scrollTo({top:0,behavior:'smooth'})">↑ Top</button>
+
+<script src="./labs.js"></script>
+</body>
+</html>

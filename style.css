@@ -397,6 +397,31 @@ code {
 .card[data-accent="emerald"] { --card-accent: var(--emerald); --card-soft: var(--emerald-soft); }
 .card[data-accent="purple"] { --card-accent: var(--purple); --card-soft: var(--purple-soft); }
 .card[data-accent="blue"] { --card-accent: var(--accent); --card-soft: var(--accent-soft); }
+.card[data-accent="amber"] { --card-accent: var(--gold); --card-soft: rgba(201, 122, 22, 0.14); }
+
+/* Wide flagship card when odd count >= 5 creates 1 wide hero + balanced 2x2 grid */
+.card.hero-span {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 1.05fr 1fr;
+}
+.card.hero-span .card-art-link {
+  border-bottom: 0;
+  border-right: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+}
+.card.hero-span .card-art {
+  aspect-ratio: auto;
+  height: 100%;
+  min-height: 260px;
+}
+.card.hero-span .card-body {
+  padding: 26px 28px;
+}
+.card.hero-span h3 {
+  font-size: 25px;
+}
 
 /* Custom SVG Visual Preview Banner */
 .card-art-link {
@@ -648,6 +673,9 @@ article.post pre code { background: none; padding: 0; color: inherit; }
 
 @media (max-width: 860px) {
   .cards { grid-template-columns: 1fr; }
+  .card.hero-span { grid-template-columns: 1fr; }
+  .card.hero-span .card-art-link { border-right: 0; border-bottom: 1px solid var(--line); }
+  .card.hero-span .card-art { aspect-ratio: 16 / 7.4; min-height: 0; }
   .hero-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 

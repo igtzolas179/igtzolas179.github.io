@@ -13,7 +13,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
 <script src="./site-theme.js"></script>
-<link rel="stylesheet" href="./style.css?v=20261224-4">
+<link rel="stylesheet" href="./style.css?v=20261225-1">
 </head>
 <body>
 <header class="site-head">
@@ -49,12 +49,12 @@
         <span>Live Float16 JS inference</span>
       </div>
       <div class="hero-stat">
-        <strong>20+ labs</strong>
-        <span>Simulators &amp; live charts</span>
+        <strong>25+ labs</strong>
+        <span>Simulators &amp; live training</span>
       </div>
       <div class="hero-stat">
-        <strong>Zero build</strong>
-        <span>Plain HTML, CSS &amp; JS</span>
+        <strong>5 domains</strong>
+        <span>Diffusion · CUDA · RL · Trees · GNN</span>
       </div>
     </div>
   </div>
@@ -103,7 +103,7 @@
   </footer>
 </div>
 
-<script src="./posts.js?v=20261224-4"></script>
+<script src="./posts.js?v=20261225-1"></script>
 <script>
 const cfg = window.SITE_CONFIG || {};
 const allPosts = (window.POSTS || []).slice();
@@ -217,6 +217,43 @@ function visualSVG(kind) {
     </svg>`;
   }
 
+  if (kind === "gnn") {
+    return `<svg class="card-art" viewBox="0 0 560 260" role="img" aria-label="Rotating neuron question vector and Zachary Karate Club graph message passing">
+      <rect width="560" height="260" fill="#0d121c"/>
+      <g stroke="#1c273b" stroke-width="1">
+        <line x1="0" y1="65" x2="560" y2="65"/><line x1="0" y1="130" x2="560" y2="130"/><line x1="0" y1="195" x2="560" y2="195"/>
+      </g>
+      <text x="22" y="27" fill="#94a3b8" font-family="JetBrains Mono,monospace" font-size="11" letter-spacing="0.08em">QUESTIONNAIRE · MESSAGE PASSING · KARATE CLUB</text>
+      <!-- Left: Rotating question vector w & perpendicular boundary -->
+      <rect x="22" y="48" width="206" height="182" rx="10" fill="#111827" stroke="#26334a"/>
+      <line x1="42" y1="208" x2="206" y2="74" stroke="#e2e8f0" stroke-opacity="0.65" stroke-width="1.6" stroke-dasharray="5 5"/>
+      <line x1="124" y1="141" x2="162" y2="96" stroke="#f59e0b" stroke-width="2.8" stroke-linecap="round"/>
+      <circle cx="162" cy="96" r="4.2" fill="#f59e0b"/>
+      <circle cx="72" cy="112" r="4.5" fill="#60a5fa"/><circle cx="92" cy="86" r="4.5" fill="#60a5fa"/><circle cx="122" cy="76" r="4.5" fill="#60a5fa"/><circle cx="64" cy="144" r="4.5" fill="#60a5fa"/>
+      <circle cx="146" cy="176" r="4.5" fill="#2dd4bf"/><circle cx="174" cy="154" r="4.5" fill="#2dd4bf"/><circle cx="188" cy="192" r="4.5" fill="#2dd4bf"/><circle cx="118" cy="194" r="4.5" fill="#2dd4bf"/>
+      <text x="36" y="218" fill="#94a3b8" font-family="JetBrains Mono,monospace" font-size="10">w · x = 0 (question w)</text>
+      <!-- Right: Karate Club Graph with 2 labeled leaders -->
+      <g stroke="#334155" stroke-width="1.5">
+        <line x1="304" y1="138" x2="272" y2="86"/><line x1="304" y1="138" x2="278" y2="188"/><line x1="304" y1="138" x2="352" y2="98"/><line x1="304" y1="138" x2="356" y2="176"/>
+        <line x1="352" y1="98" x2="412" y2="122" stroke="#f59e0b" stroke-opacity="0.75" stroke-width="2"/>
+        <line x1="356" y1="176" x2="412" y2="122" stroke="#f59e0b" stroke-opacity="0.65"/>
+        <line x1="412" y1="122" x2="478" y2="138" stroke="#2dd4bf" stroke-opacity="0.8" stroke-width="2"/>
+        <line x1="478" y1="138" x2="444" y2="78"/><line x1="478" y1="138" x2="518" y2="96"/><line x1="478" y1="138" x2="512" y2="186"/><line x1="478" y1="138" x2="444" y2="196"/>
+      </g>
+      <circle cx="272" cy="86" r="9" fill="#60a5fa"/><circle cx="278" cy="188" r="9" fill="#60a5fa"/>
+      <circle cx="352" cy="98" r="9" fill="#60a5fa"/><circle cx="356" cy="176" r="9" fill="#60a5fa"/>
+      <circle cx="304" cy="138" r="13" fill="#60a5fa" stroke="#fbbf24" stroke-width="2.8"/>
+      <text x="304" y="142" text-anchor="middle" fill="#0b1019" font-family="JetBrains Mono,monospace" font-size="10" font-weight="700">0</text>
+      <circle cx="412" cy="122" r="10.5" fill="#f59e0b" stroke="#fef3c7" stroke-width="2"/>
+      <text x="412" y="126" text-anchor="middle" fill="#0b1019" font-family="JetBrains Mono,monospace" font-size="9.5" font-weight="700">8</text>
+      <circle cx="444" cy="78" r="9" fill="#2dd4bf"/><circle cx="518" cy="96" r="9" fill="#2dd4bf"/>
+      <circle cx="512" cy="186" r="9" fill="#2dd4bf"/><circle cx="444" cy="196" r="9" fill="#2dd4bf"/>
+      <circle cx="478" cy="138" r="13" fill="#2dd4bf" stroke="#fbbf24" stroke-width="2.8"/>
+      <text x="478" y="142" text-anchor="middle" fill="#0b1019" font-family="JetBrains Mono,monospace" font-size="9.5" font-weight="700">33</text>
+      <text x="294" y="232" fill="#fbbf24" font-family="JetBrains Mono,monospace" font-size="10.5">2 labeled leaders → 34/34 club accuracy</text>
+    </svg>`;
+  }
+
   // rl
   return `<svg class="card-art" viewBox="0 0 560 260" role="img" aria-label="PPO clipped surrogate objective and actor-critic reinforcement learning loop">
     <rect width="560" height="260" fill="#0c121e"/>
@@ -255,7 +292,7 @@ function renderFilters() {
   ).join("");
 }
 
-function cardHTML(post) {
+function cardHTML(post, isHeroSpan = false) {
   const tags = (post.tags || []).map((t) => `<span class="tag">${t}</span>`).join("");
   const extras = (post.extras || []).map((ex) => {
     const attrs = ex.external ? ` target="_blank" rel="noopener noreferrer"` : "";
@@ -265,7 +302,7 @@ function cardHTML(post) {
   const art = post.visual
     ? `<a class="card-art-link" href="${post.url}" tabindex="-1" aria-hidden="true">${visualSVG(post.visual)}</a>`
     : "";
-  return `<article class="card" data-accent="${post.accent || "blue"}">
+  return `<article class="card${isHeroSpan ? " hero-span" : ""}" data-accent="${post.accent || "blue"}">
     ${art}
     <div class="card-body">
       <div class="card-meta">
@@ -300,8 +337,9 @@ function renderLists() {
 
   document.getElementById("tutorials-count").textContent =
     `${tutorials.length} ${tutorials.length === 1 ? "tutorial" : "tutorials"}`;
+  const useHeroSpan = tutorials.length >= 5 && tutorials.length % 2 === 1;
   document.getElementById("tutorials-list").innerHTML = tutorials.length
-    ? tutorials.map(cardHTML).join("")
+    ? tutorials.map((p, i) => cardHTML(p, useHeroSpan && i === 0)).join("")
     : `<div class="empty-note">No tutorials match "${activeFilter}".</div>`;
 
   document.getElementById("posts-count").textContent =
