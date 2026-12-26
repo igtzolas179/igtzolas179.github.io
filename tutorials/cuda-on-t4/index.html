@@ -498,6 +498,174 @@
   pre.src .pp { color: #d9a7c7; }
   .runline { margin: 6px 0 0 !important; font-size: 15px !important; }
 
+  /* Clarifications SM anatomy diagram */
+  .sm-anatomy {
+    background: var(--stage);
+    color: var(--text);
+    border-radius: 18px;
+    padding: 16px;
+    margin: 0 0 18px;
+    box-shadow: 0 18px 50px rgba(40, 30, 10, 0.14);
+  }
+  .sm-anatomy-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    color: var(--soft);
+  }
+  .sm-anatomy-head b { color: var(--gold-2); }
+  .sm-meta-strip {
+    display: grid;
+    grid-template-columns: 1fr 1.2fr;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .sm-meta-box {
+    background: #1a2733;
+    border: 1px solid rgba(143, 206, 176, 0.28);
+    border-radius: 12px;
+    padding: 10px 12px;
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+  }
+  .sm-meta-box.board-box {
+    background: #1b2820;
+    border-color: rgba(230, 177, 90, 0.35);
+  }
+  .sm-meta-title {
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--gold-2);
+    margin-bottom: 6px;
+    font-weight: 700;
+  }
+  .sm-meta-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .sm-meta-pill {
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 3px 7px;
+    font-size: 11px;
+    color: var(--text);
+  }
+  .sm-wall-bar {
+    display: grid;
+    grid-template-columns: 22% 22% 22% 22% 12%;
+    gap: 3px;
+    margin-top: 6px;
+  }
+  .sm-wall-slice {
+    border-radius: 5px;
+    padding: 4px 5px;
+    text-align: center;
+    font-size: 10px;
+    font-weight: 700;
+    color: #101814;
+  }
+  .sm-wall-slice.free {
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--soft);
+    border: 1px dashed rgba(255, 255, 255, 0.22);
+    font-weight: 400;
+  }
+  .sm-teachers {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+  }
+  .sm-teacher-col {
+    background: #17231d;
+    border: 1px solid rgba(143, 206, 176, 0.22);
+    border-radius: 12px;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .sm-teacher-hdr {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--gold-2);
+    font-weight: 700;
+  }
+  .sm-teacher-hdr small { font-weight: 400; font-size: 10px; color: var(--soft); }
+  .sm-warp-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .sm-warp-bench {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 4px 7px;
+    border-radius: 6px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: #203229;
+    color: var(--soft);
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+  }
+  .sm-warp-bench .seats-bar {
+    display: inline-block;
+    width: 44px;
+    height: 6px;
+    border-radius: 3px;
+    background: repeating-linear-gradient(90deg, currentColor 0 2px, transparent 2px 3.5px);
+    opacity: 0.7;
+  }
+  .sm-warp-bench.cA { border-left: 3px solid #60a5fa; }
+  .sm-warp-bench.cB { border-left: 3px solid #5eead4; }
+  .sm-warp-bench.cC { border-left: 3px solid #c084fc; }
+  .sm-warp-bench.cD { border-left: 3px solid #f4ddb0; }
+  .sm-warp-bench.speaking {
+    background: var(--gold);
+    color: #241c0e;
+    border-color: var(--gold-2);
+    font-weight: 700;
+    box-shadow: 0 0 0 2px rgba(230, 177, 90, 0.45);
+  }
+  .sm-reg-bank {
+    margin-top: 2px;
+    background: #121c17;
+    border: 1px dashed rgba(143, 206, 176, 0.35);
+    border-radius: 7px;
+    padding: 5px 7px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--green);
+    text-align: center;
+  }
+  .sm-anatomy-foot {
+    margin-top: 10px;
+    padding-top: 8px;
+    border-top: 1px solid var(--line);
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--soft);
+  }
+  @media (max-width: 860px) {
+    .sm-meta-strip, .sm-teachers { grid-template-columns: 1fr; }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .parcel, .packet, .sm.hint, .pic-anim { animation: none; }
     .s1 .parcel, .s8 .parcel, .packet { opacity: 1; }
@@ -539,12 +707,13 @@
     <button type="button" id="tab-class" role="tab" aria-selected="false">3. One class</button>
     <button type="button" id="tab-tags" role="tab" aria-selected="false">4. Name tags &amp; traps</button>
     <button type="button" id="tab-code" role="tab" aria-selected="false">5. Source &amp; Colab</button>
+    <button type="button" id="tab-clarify" role="tab" aria-selected="false">6. Clarifications</button>
   </div>
 
   <!-- ========================= TAB 1: THE DISTRICT ========================= -->
   <div id="tour">
     <h1>One school, four teachers.</h1>
-    <p class="jump"><a href="#settled">Names and rules</a></p>
+    <p class="jump"><a href="#settled">Names and rules</a> &nbsp;·&nbsp; <a href="#" data-go-tab="clarify">Clarifications (4 teachers &amp; school metadata)</a></p>
     <div class="rail" id="rail"></div>
     <div class="caption">
       <h2 id="title"></h2>
@@ -1074,8 +1243,115 @@ int tx = threadIdx.x % 16, ty = threadIdx.x / 16;</pre>
     <div id="src-view"></div>
 
     <div class="bridge" style="margin-top:18px;">
-      <p><strong>No NVIDIA GPU on your laptop?</strong> Walk through 1D index math on CPU with <code>python3 src/vector_add_cpu.py --size 10 --threads 4</code>, or run every experiment (including <code>-DSKIP_SYNC_B</code> and stride benchmarks) on a free Tesla T4 via <code>colab_t4_lab.ipynb</code>.</p>
-      <button type="button" data-go-tab="district">← Back to 1. The district</button>
+      <p><strong>Still sharpening your SM mental model?</strong> Read the <strong>Clarifications</strong> Q&amp;A with a live 4-teacher quadrant &amp; school-metadata schematic.</p>
+      <button type="button" data-go-tab="clarify">Open 6. Clarifications →</button>
+    </div>
+  </div>
+
+  <!-- ========================= TAB 6: CLARIFICATIONS ========================= -->
+  <div id="clarify" hidden>
+    <h1>Clarifications: inside one school (SM).</h1>
+    <p class="lede">Real follow-up questions that sharpen the exact silicon picture of a Tesla T4 SM — how 4 teacher quadrants, rigid 32-seat warps, register banks, unified shared memory, and school metadata fit together.</p>
+
+    <div class="sm-anatomy" aria-label="Tesla T4 SM anatomy schematic">
+      <div class="sm-anatomy-head">
+        <span><b>One Tesla T4 School (SM)</b> · 4 Teacher Quadrants + School Metadata &amp; Unified Blackboard</span>
+        <button type="button" class="cycle" id="sm-cycle-btn">Next clock cycle →</button>
+      </div>
+
+      <div class="sm-meta-strip">
+        <div class="sm-meta-box">
+          <div class="sm-meta-title">School Metadata (SM-wide)</div>
+          <div class="sm-meta-pills">
+            <span class="sm-meta-pill">Max <b>16</b> resident classes (block slots)</span>
+            <span class="sm-meta-pill">Per-class <code>__syncthreads()</code> barriers</span>
+            <span class="sm-meta-pill">Blackboard slice map</span>
+          </div>
+        </div>
+        <div class="sm-meta-box board-box">
+          <div class="sm-meta-title">Unified 64 KB Whiteboard Wall (Shared Memory · wired to all 4 teachers)</div>
+          <div class="sm-wall-bar" aria-label="Private per-class shared memory slices">
+            <div class="sm-wall-slice" style="background:#60a5fa;">Class A slice</div>
+            <div class="sm-wall-slice" style="background:#5eead4;">Class B slice</div>
+            <div class="sm-wall-slice" style="background:#c084fc;">Class C slice</div>
+            <div class="sm-wall-slice" style="background:#f4ddb0;">Class D slice</div>
+            <div class="sm-wall-slice free">free</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="sm-teachers" id="sm-teachers-grid"></div>
+
+      <div class="sm-anatomy-foot">
+        <span id="sm-cycle-readout">Cycle 1 · Each teacher talks to <b>1 rigid 32-seat warp</b> (gold) out of its 8 live slots — all 32 seats obey the exact same command.</span>
+        <span>Class A–D warps dealt round-robin across all 4 teachers · 4 × 8 = 32 warp slots</span>
+      </div>
+    </div>
+
+    <div class="qa">
+      <section class="wide">
+        <h3>1. Are classes pre-filled with seats, or filled dynamically with rigid 32-seat warps?</h3>
+        <blockquote class="quote">“The real trick I think to understand is that each school has a predefined number of classrooms with each having its own blackboard, and the school also has a predefined number of seat rows (warps = rows of 32 seats glued together). The classes are not prefilled with seats, but rather filled dynamically with warps. Am I correct?”</blockquote>
+        <p><b>95% spot-on — with one key refinement about the blackboard.</b></p>
+        <ul class="checks">
+          <li><b>Classrooms &amp; warps — exactly right:</b> A T4 SM has <b>16 block slots</b> (classrooms) and <b>32 warp slots</b> (rigid rows of 32 seats glued together). Classrooms are <i>not</i> pre-filled with seats — they draw warps dynamically from the school's pool of 32 (<code>256</code>-student classes take 8 warps → 4 classes fit; <code>64</code>-student classes take 2 warps → all 16 classrooms fill; <code>32</code>-student classes take 1 warp → 16 classrooms run out with half the warps still empty).</li>
+          <li><b>The blackboard (shared memory) is pooled dynamically too:</b> Instead of each classroom having its own pre-sized fixed blackboard, the school has <b>one unified 64 KB whiteboard wall</b> (and <b>65,536 pooled desks / registers</b>). When a class arrives, it dynamically reserves a private slice of all four pools at once — whichever pool runs out first caps occupancy.</li>
+        </ul>
+      </section>
+
+      <section>
+        <h3>2. Does a teacher command warps from one class, or across different classes?</h3>
+        <blockquote class="quote">“A teacher gives commands to up to 8 rows / warps in the same classroom, or can it be across different classrooms?”</blockquote>
+        <p><b>Across different classrooms!</b> A teacher (warp scheduler) does <i>not</i> own a single classroom.</p>
+        <p>When a <code>256</code>-student class (8 warps) enters a school, its warps are spread evenly across all 4 teachers (<b>2 warps per teacher</b>). With 4 resident classes (32 warps total), every teacher holds <b>8 warps: 2 from Class A, 2 from Class B, 2 from Class C, and 2 from Class D</b>.</p>
+        <p>That is a superpower for latency hiding: when Class A stalls on GDDR6 or pauses at <code>__syncthreads()</code>, the teacher immediately calls a ready warp from Class B, C, or D on the very next clock cycle at zero cost.</p>
+      </section>
+
+      <section>
+        <h3>3. Does a teacher talk to 8 warps at once, telling them the same command?</h3>
+        <blockquote class="quote">“A teacher can talk to at most 8 warps at the same time, correct? It tells the same thing / command?”</blockquote>
+        <p><b>Sharp distinction — this is the core of SIMT:</b></p>
+        <ul class="checks">
+          <li><b>Watches up to 8 warps live:</b> all 8 have their registers and program counters ready on chip simultaneously.</li>
+          <li><b>Talks to only 1 warp per clock cycle:</b> each cycle, the teacher picks <b>1 ready warp</b> out of its 8 and issues that warp's next instruction. (All 4 teachers together issue up to 4 warps/cycle per SM.)</li>
+          <li><b>Same command inside that 1 warp only:</b> all <b>32 students</b> inside that chosen warp obey the exact same command in lockstep (with an active mask on <code>if/else</code> divergence). The other 7 warps in the teacher's pool can each be on completely different lines of code!</li>
+        </ul>
+      </section>
+
+      <section>
+        <h3>4. When are warps assigned to teachers — dynamically, or evenly at admission?</h3>
+        <blockquote class="quote">“So a teacher talks to one warp at a time, but handles up to 8 simultaneously (before one finishes). When are warps assigned to teachers? The moment a class gets loaded to a school? Dynamically? Evenly?”</blockquote>
+        <ul class="checks">
+          <li><b>When:</b> The exact moment the class (block) is admitted into the school (SM).</li>
+          <li><b>Evenly:</b> <b>Yes — round-robin</b> across the 4 teachers (Warp 0 → Teacher 0, Warp 1 → Teacher 1, Warp 2 → Teacher 2, Warp 3 → Teacher 3, …). That's why <code>128</code> (4 warps) and <code>256</code> (8 warps) balance cleanly across all 4 teachers.</li>
+          <li><b>Dynamic while running? No — pinned for life:</b> Once a warp is assigned to Teacher 2, it stays with Teacher 2 until it finishes because its registers physically live inside Teacher 2's silicon quadrant. (Only <i>which SM</i> grabs the next class and <i>which of its 8 warps</i> a teacher picks each cycle are dynamic.)</li>
+        </ul>
+      </section>
+
+      <section>
+        <h3>5. Who physically owns the registers vs. who owns shared memory?</h3>
+        <blockquote class="quote">“So registers are actually owned by the teachers? And how about shared memory — is it the whole school's, not per teacher?”</blockquote>
+        <p><b>100% correct on both!</b></p>
+        <table class="cmp">
+          <tbody>
+            <tr><th>Registers (desks)</th><td><b>Per teacher quadrant:</b> Each of the 4 teachers physically owns a pooled bank of <b>16,384 registers</b> (<code>4 × 16,384 = 65,536</code>), carved privately per student when its warps arrive and held until the class finishes.</td></tr>
+            <tr><th>Shared memory (whiteboard)</th><td><b>Whole school (SM-wide):</b> One unified <b>64 KB</b> on-chip pool wired to <i>all 4 teachers</i>, carved logically into private per-class slices — so all 8 warps of Class A (spread across all 4 teachers) collaborate on the exact same <code>a_tile</code> / <code>b_tile</code>.</td></tr>
+            <tr><th>L2 &amp; GDDR6 (storeroom)</th><td><b>Whole district:</b> Shared across all 40 schools.</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="wide">
+        <h3>6. Putting it all together: 4 Teacher Quadrants + School Metadata</h3>
+        <blockquote class="quote">“So there are 4 teacher classrooms with 8 warp rooms (warps of 32 seats) with a register pool each. When the class gets accepted, the students are assigned to warps in teachers. On the school metadata, the classes cannot be more than 16 at the same time and on the school metadata we have the classes' blackboard reservations?”</blockquote>
+        <p><b>Yes — that is the complete, silicon-exact picture of a Tesla T4 SM.</b> Notice there are <i>not</i> two separate warp waiting rooms: the school's 32 warp slots <i>are</i> the <code>4 × 8</code> warp slots sitting inside the 4 teacher quadrants.</p>
+        <p class="sumline"><b>In one sentence:</b> Each school has <b>4 teacher quadrants</b> (each holding up to <b>8 rigid 32-seat warps</b> + a pooled <b>16,384-register bank</b>, issuing to <b>1 warp per clock cycle</b>), wired together by <b>school-level metadata</b> (max <b>16 resident classes</b>, per-class <code>__syncthreads()</code> barrier counters, and private slices of the unified <b>64 KB shared-memory whiteboard</b>).</p>
+      </section>
+    </div>
+
+    <div class="bridge" style="margin-top:18px;">
+      <p><strong>Want to watch those 4 resource limits collide live?</strong> Jump back to the 40-school placement simulator and dial registers, shared memory, or block size up and down.</p>
+      <button type="button" data-go-tab="launch">Open 2. Launch &amp; placement simulator →</button>
     </div>
   </div>
 </div>
@@ -1853,8 +2129,43 @@ function fallbackCopy(text, done) {
   t.remove();
 }
 
+/* ========================= TAB 6: CLARIFICATIONS SM ANATOMY ========================= */
+let smCycle = 0;
+const SM_TEACHER_WARPS = [
+  [{ cls: "cA", lbl: "Class A · W0" }, { cls: "cA", lbl: "Class A · W4" }, { cls: "cB", lbl: "Class B · W0" }, { cls: "cB", lbl: "Class B · W4" }, { cls: "cC", lbl: "Class C · W0" }, { cls: "cC", lbl: "Class C · W4" }, { cls: "cD", lbl: "Class D · W0" }, { cls: "cD", lbl: "Class D · W4" }],
+  [{ cls: "cA", lbl: "Class A · W1" }, { cls: "cA", lbl: "Class A · W5" }, { cls: "cB", lbl: "Class B · W1" }, { cls: "cB", lbl: "Class B · W5" }, { cls: "cC", lbl: "Class C · W1" }, { cls: "cC", lbl: "Class C · W5" }, { cls: "cD", lbl: "Class D · W1" }, { cls: "cD", lbl: "Class D · W5" }],
+  [{ cls: "cA", lbl: "Class A · W2" }, { cls: "cA", lbl: "Class A · W6" }, { cls: "cB", lbl: "Class B · W2" }, { cls: "cB", lbl: "Class B · W6" }, { cls: "cC", lbl: "Class C · W2" }, { cls: "cC", lbl: "Class C · W6" }, { cls: "cD", lbl: "Class D · W2" }, { cls: "cD", lbl: "Class D · W6" }],
+  [{ cls: "cA", lbl: "Class A · W3" }, { cls: "cA", lbl: "Class A · W7" }, { cls: "cB", lbl: "Class B · W3" }, { cls: "cB", lbl: "Class B · W7" }, { cls: "cC", lbl: "Class C · W3" }, { cls: "cC", lbl: "Class C · W7" }, { cls: "cD", lbl: "Class D · W3" }, { cls: "cD", lbl: "Class D · W7" }]
+];
+const SM_CMDS = ["FMA (sum += a*b)", "LDG (load A tile)", "LDS (read board)", "STG (write C)"];
+
+function renderClarifyDiagram() {
+  const grid = document.getElementById("sm-teachers-grid");
+  if (!grid) return;
+  const picks = [smCycle % 8, (smCycle * 3 + 2) % 8, (smCycle * 5 + 4) % 8, (smCycle * 7 + 6) % 8];
+  grid.innerHTML = SM_TEACHER_WARPS.map((warps, tIdx) => {
+    const active = picks[tIdx];
+    const rows = warps.map((w, wIdx) => {
+      const sp = wIdx === active;
+      return `<div class="sm-warp-bench ${w.cls}${sp ? " speaking" : ""}">
+        <span>${w.lbl}${sp ? " ★" : ""}</span>
+        <span class="seats-bar" title="32 rigid seats (lanes 0–31)"></span>
+      </div>`;
+    }).join("");
+    return `<div class="sm-teacher-col">
+      <div class="sm-teacher-hdr"><span>Teacher ${tIdx}</span><small>8 warp slots</small></div>
+      <div class="sm-warp-stack">${rows}</div>
+      <div class="sm-reg-bank">16,384 pooled registers · 16 FP32 cores</div>
+    </div>`;
+  }).join("");
+  const chosen = picks.map((p, t) => `T${t}→${SM_TEACHER_WARPS[t][p].lbl} (${SM_CMDS[(smCycle + t) % SM_CMDS.length]})`).join(" · ");
+  document.getElementById("sm-cycle-readout").innerHTML =
+    `<b>Cycle ${smCycle + 1}</b> · Each teacher talks to <b>1 warp</b> (32 seats in lockstep): ${chosen}`;
+}
+document.getElementById("sm-cycle-btn").addEventListener("click", () => { smCycle++; renderClarifyDiagram(); });
+
 /* ========================= TAB NAVIGATION ========================= */
-const TABS = { district: "tour", launch: "launch", class: "room", tags: "tags", code: "code" };
+const TABS = { district: "tour", launch: "launch", class: "room", tags: "tags", code: "code", clarify: "clarify" };
 function showTab(which) {
   Object.entries(TABS).forEach(([key, id]) => {
     const on = key === which;
@@ -1868,14 +2179,17 @@ function showTab(which) {
   if (which === "class") renderRoom();
   if (which === "tags") { renderCoalescing(); renderDivergence(); }
   if (which === "code") renderSource();
+  if (which === "clarify") renderClarifyDiagram();
 }
 Object.keys(TABS).forEach((key) => document.getElementById(`tab-${key}`).addEventListener("click", () => showTab(key)));
 document.addEventListener("click", (e) => {
   const btn = e.target.closest("[data-go-tab]");
   if (!btn) return;
+  if (btn.tagName === "A") e.preventDefault();
   showTab(btn.dataset.goTab);
   window.scrollTo({ top: 0, behavior: "smooth" });
 });
+renderClarifyDiagram();
 </script>
 </body>
 </html>

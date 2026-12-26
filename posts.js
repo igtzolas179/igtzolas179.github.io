@@ -36,7 +36,7 @@ window.POSTS = [
     visual: "cuda",
     accent: "emerald",
     date: "2026-12-22",
-    format: "Interactive · 5 parts + 40-SM simulator",
+    format: "Interactive · 6 parts + 40-SM simulator",
     readTime: "20 min",
     url: "./tutorials/cuda-on-t4/index.html",
     summary: "One district, forty schools, four teachers per school. Zoom from CPU memory to a single warp lane, run a live 40-SM 4-resource placement simulator, break __syncthreads() in tiled matrix multiplication, and explore 1D vs. 2D name tags, coalescing, and warp divergence.",
