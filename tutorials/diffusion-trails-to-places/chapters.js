@@ -635,7 +635,7 @@ x = x + σ_1² · s_θ(x, 1)               <span class="c">// final Tweedie step
           <g fill="var(--soft)" font-family="JetBrains Mono,monospace" font-size="11">
             <text x="225" y="226" text-anchor="middle" fill="var(--accent)" opacity="0.8">core</text>
             <text x="225" y="130" text-anchor="middle" opacity="0.75">mantle</text>
-            <text x="225" y="28" text-anchor="middle" fill="var(--gold)">Earth’s surface (5 cities)</text>
+            <text x="225" y="24" text-anchor="middle" fill="var(--gold)">5 coastal cities · real longitudes around Earth</text>
           </g>
 
           <!-- 5 coastal cities rendered dynamically -->
@@ -671,16 +671,18 @@ x = x + σ_1² · s_θ(x, 1)               <span class="c">// final Tweedie step
 
       <h3>Why Flow Matching curves—yet still beats DDPM on steps</h3>
       <p>
-        Notice the subtle distinction right in the picture above: <strong>the individual training bridges are straight,
-        but the generated Flow Matching route is curved.</strong> Why?
+        Notice the subtle distinction right in the picture above (with five real oceanfront cities placed at their true
+        longitudes around Earth—<strong>New York, Lisbon, Mumbai, Tokyo, and San Francisco</strong>): <strong>the
+        individual training bridges are straight, but the generated Flow Matching route is curved.</strong> Why?
       </p>
       <ul>
-        <li><strong>Inside the core (\\(t \\approx 0\\)):</strong> all five cities pull almost equally from every side,
-          so the averaged teal arrow points toward their shared middle—not straight at New York.</li>
-        <li><strong>Mid-mantle (\\(t \\approx 0.4\\)):</strong> Tokyo, Cape Town, and Rio drop out, leaving New York
-          and London dueling (53% vs. 47%)—so the pink path bends smoothly between them.</li>
+        <li><strong>Inside the core (\\(t \\approx 0\\)):</strong> all five coastal cities pull from every side, so the
+          averaged teal arrow points toward their shared middle—not straight at New York.</li>
+        <li><strong>Mid-mantle (\\(t \\approx 0.4\\)):</strong> Tokyo, Mumbai, and San Francisco fade out, leaving
+          <strong>New York and Lisbon</strong> dueling across the Atlantic (~57% vs. 43%)—so the pink path bends
+          smoothly between them.</li>
         <li><strong>Near the crust (\\(t \\approx 0.75\\)):</strong> New York wins cleanly (100%), and the final stretch
-          straightens out straight to the shore.</li>
+          straightens out to the shore.</li>
       </ul>
 
       <h3>Why this bridges DDPM straight into Flow Matching</h3>
@@ -724,10 +726,12 @@ x = x + σ_1² · s_θ(x, 1)               <span class="c">// final Tweedie step
       </ul>
 
       <div class="explorer" id="step-race-explorer">
-        <h3>Interactive Step-Budget Race: Core → New York</h3>
+        <h3>Interactive Step-Budget Race: Exact 5-City Sampling (Core → Coasts)</h3>
         <p class="muted">
-          Drag <strong>Steps</strong> from 4 up to 40 and watch each dot (one step) climb from Earth’s core toward
-          New York. Start at <strong>4 steps</strong> to see why straight arrows beat curved and noisy ones.
+          All three panels below run the <strong>exact 5-city equations</strong> from the same core starting point
+          (with the same 5 coastal cities around the globe). Start at <strong>4 steps</strong>: DDPM scatters with
+          noise, DDIM gets stuck midway between New York and Lisbon, while Flow Matching follows its smooth curved
+          path cleanly onto New York.
         </p>
         <div class="explorer-controls" style="grid-template-columns:1fr auto;align-items:end;">
           <label for="race-steps">
@@ -736,45 +740,43 @@ x = x + σ_1² · s_θ(x, 1)               <span class="c">// final Tweedie step
           </label>
           <button id="race-reseed" class="btn small quiet" type="button" title="Draw fresh DDPM random kicks">New noise ↻</button>
         </div>
-        <svg id="race-plot" viewBox="0 0 700 265" role="img" aria-label="Three concentric Earth cross-sections comparing DDPM, DDIM, and Flow Matching at the same step budget.">
+        <svg id="race-plot" viewBox="0 0 700 280" role="img" aria-label="Three Earth cross-sections with 5 coastal cities comparing exact DDPM, DDIM, and Flow Matching at the same step budget.">
           <!-- Panel 1: DDPM -->
-          <g transform="translate(116, 130)">
-            <circle r="92" fill="rgba(255,133,122,0.03)" stroke="var(--gold)" stroke-width="1.6" stroke-opacity="0.7"/>
-            <circle r="64" fill="none" stroke="var(--rule)" stroke-dasharray="3 4"/>
-            <circle r="36" fill="none" stroke="var(--rule)" stroke-dasharray="3 4"/>
-            <circle r="18" fill="rgba(94,234,212,0.12)" stroke="var(--accent)" stroke-opacity="0.4"/>
+          <g transform="translate(116, 136)">
+            <circle r="86" fill="rgba(255,133,122,0.03)" stroke="var(--gold)" stroke-width="1.5" stroke-opacity="0.65"/>
+            <circle r="58" fill="none" stroke="var(--rule)" stroke-dasharray="3 4"/>
+            <circle r="32" fill="none" stroke="var(--rule)" stroke-dasharray="3 4"/>
+            <circle r="16" fill="rgba(94,234,212,0.12)" stroke="var(--accent)" stroke-opacity="0.4"/>
+            <g id="race-ddpm-cities"></g>
             <path id="race-ddpm-path" fill="none" stroke="#ff857a" stroke-width="2.2" stroke-linejoin="round"/>
             <g id="race-ddpm-dots"></g>
-            <circle cx="71" cy="-58" r="5" fill="#ffc67b"/>
-            <text x="64" y="-68" font-family="Inter,sans-serif" font-size="10.5" fill="#ffc67b">NY</text>
-            <text x="0" y="-108" text-anchor="middle" font-family="Inter,sans-serif" font-size="13" font-weight="650" fill="#ff857a">1 · DDPM</text>
-            <text id="race-ddpm-note" x="0" y="114" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="10.5" fill="var(--soft)"></text>
+            <text x="0" y="-114" text-anchor="middle" font-family="Inter,sans-serif" font-size="13" font-weight="650" fill="#ff857a">1 · DDPM (η = 1)</text>
+            <text id="race-ddpm-note" x="0" y="122" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="10.5" fill="var(--soft)"></text>
           </g>
           <!-- Panel 2: DDIM -->
-          <g transform="translate(350, 130)">
-            <circle r="92" fill="rgba(183,156,255,0.03)" stroke="var(--gold)" stroke-width="1.6" stroke-opacity="0.7"/>
-            <circle r="64" fill="none" stroke="var(--rule)" stroke-dasharray="3 4"/>
-            <circle r="36" fill="none" stroke="var(--rule)" stroke-dasharray="3 4"/>
-            <circle r="18" fill="rgba(94,234,212,0.12)" stroke="var(--accent)" stroke-opacity="0.4"/>
+          <g transform="translate(350, 136)">
+            <circle r="86" fill="rgba(183,156,255,0.03)" stroke="var(--gold)" stroke-width="1.5" stroke-opacity="0.65"/>
+            <circle r="58" fill="none" stroke="var(--rule)" stroke-dasharray="3 4"/>
+            <circle r="32" fill="none" stroke="var(--rule)" stroke-dasharray="3 4"/>
+            <circle r="16" fill="rgba(94,234,212,0.12)" stroke="var(--accent)" stroke-opacity="0.4"/>
+            <g id="race-ddim-cities"></g>
             <path id="race-ddim-path" fill="none" stroke="#b79cff" stroke-width="2.4" stroke-linejoin="round"/>
             <g id="race-ddim-dots"></g>
-            <circle cx="71" cy="-58" r="5" fill="#ffc67b"/>
-            <text x="64" y="-68" font-family="Inter,sans-serif" font-size="10.5" fill="#ffc67b">NY</text>
-            <text x="0" y="-108" text-anchor="middle" font-family="Inter,sans-serif" font-size="13" font-weight="650" fill="#b79cff">2 · DDIM (η = 0)</text>
-            <text id="race-ddim-note" x="0" y="114" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="10.5" fill="var(--soft)"></text>
+            <text x="0" y="-114" text-anchor="middle" font-family="Inter,sans-serif" font-size="13" font-weight="650" fill="#b79cff">2 · DDIM (η = 0)</text>
+            <text id="race-ddim-note" x="0" y="122" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="10.5" fill="var(--soft)"></text>
           </g>
           <!-- Panel 3: Flow Matching -->
-          <g transform="translate(584, 130)">
-            <circle r="92" fill="rgba(94,234,212,0.03)" stroke="var(--gold)" stroke-width="1.6" stroke-opacity="0.7"/>
-            <circle r="64" fill="none" stroke="var(--rule)" stroke-dasharray="3 4"/>
-            <circle r="36" fill="none" stroke="var(--rule)" stroke-dasharray="3 4"/>
-            <circle r="18" fill="rgba(94,234,212,0.12)" stroke="var(--accent)" stroke-opacity="0.4"/>
-            <path id="race-flow-path" fill="none" stroke="#5eead4" stroke-width="2.4" stroke-linejoin="round"/>
+          <g transform="translate(584, 136)">
+            <circle r="86" fill="rgba(94,234,212,0.03)" stroke="var(--gold)" stroke-width="1.5" stroke-opacity="0.65"/>
+            <circle r="58" fill="none" stroke="var(--rule)" stroke-dasharray="3 4"/>
+            <circle r="32" fill="none" stroke="var(--rule)" stroke-dasharray="3 4"/>
+            <circle r="16" fill="rgba(94,234,212,0.12)" stroke="var(--accent)" stroke-opacity="0.4"/>
+            <g id="race-flow-cities"></g>
+            <line id="race-flow-chord" stroke="var(--faint)" stroke-width="1.2" stroke-dasharray="2 4" opacity="0.6"/>
+            <path id="race-flow-path" fill="none" stroke="#ff7597" stroke-width="2.5" stroke-linejoin="round"/>
             <g id="race-flow-dots"></g>
-            <circle cx="71" cy="-58" r="5" fill="#ffc67b"/>
-            <text x="64" y="-68" font-family="Inter,sans-serif" font-size="10.5" fill="#ffc67b">NY</text>
-            <text x="0" y="-108" text-anchor="middle" font-family="Inter,sans-serif" font-size="13" font-weight="650" fill="#5eead4">3 · Flow Matching</text>
-            <text id="race-flow-note" x="0" y="114" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="10.5" fill="var(--soft)"></text>
+            <text x="0" y="-114" text-anchor="middle" font-family="Inter,sans-serif" font-size="13" font-weight="650" fill="#ff7597">3 · Flow Matching</text>
+            <text id="race-flow-note" x="0" y="122" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="10.5" fill="var(--soft)"></text>
           </g>
         </svg>
         <output id="race-readout" aria-live="polite"></output>

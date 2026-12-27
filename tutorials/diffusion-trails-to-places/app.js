@@ -1047,68 +1047,90 @@ function initBlurExplorer() {
   render();
 }
 
-/* ==================== CONCENTRIC-SHELLS EARTH EXPLORER (5 CITIES, EXACT FLOW ODE) ==================== */
+/* ==================== SHARED 5 REAL COASTAL CITIES (EXACT LONGITUDES) ==================== */
+// Placed at true world longitudes (+20° rotation so NY & Lisbon sit cleanly on the right)
+const FIVE_COASTAL_CITIES = [
+  { name: 'New York',      short: 'NY',  lon: -74,  color: '#ffc67b', lx: 10,  ly: -6, anchor: 'start' },
+  { name: 'Lisbon',        short: 'LIS', lon: -9,   color: '#7cc7ff', lx: 10,  ly: 4,  anchor: 'start' },
+  { name: 'Mumbai',        short: 'MUM', lon: 73,   color: '#c8a8ff', lx: 0,   ly: 18, anchor: 'middle' },
+  { name: 'Tokyo',         short: 'TOK', lon: 140,  color: '#f5a97f', lx: -10, ly: 12, anchor: 'end' },
+  { name: 'San Francisco', short: 'SF',  lon: -122, color: '#ff94b8', lx: -8,  ly: -8, anchor: 'end' },
+].map(c => {
+  const rad = (c.lon + 20) * Math.PI / 180;
+  return { ...c, rad, mx: 4.0 * Math.cos(rad), my: 4.0 * Math.sin(rad) };
+});
+
+function exactFiveCityFlow(mx, my, t) {
+  const sig = Math.max(0.005, 1 - t);
+  const inv2s2 = -0.5 / (sig * sig);
+  const logs = FIVE_COASTAL_CITIES.map(c => ((mx - t * c.mx) ** 2 + (my - t * c.my) ** 2) * inv2s2);
+  const maxL = Math.max(...logs);
+  const exps = logs.map(l => Math.exp(l - maxL));
+  const sum = exps.reduce((a, b) => a + b, 0);
+  const w = exps.map(v => v / sum);
+  let meanX = 0, meanY = 0;
+  for (let i = 0; i < FIVE_COASTAL_CITIES.length; i++) {
+    meanX += w[i] * FIVE_COASTAL_CITIES[i].mx;
+    meanY += w[i] * FIVE_COASTAL_CITIES[i].my;
+  }
+  return { ux: (meanX - mx) / sig, uy: (meanY - my) / sig, w };
+}
+
+function exactFiveCityVPClean(mx, my, a) {
+  const sa = Math.sqrt(a);
+  const s1a = Math.max(1e-4, Math.sqrt(1 - a));
+  const inv2s2 = -0.5 / Math.max(1e-6, 1 - a);
+  const logs = FIVE_COASTAL_CITIES.map(c => ((mx - sa * c.mx) ** 2 + (my - sa * c.my) ** 2) * inv2s2);
+  const maxL = Math.max(...logs);
+  const exps = logs.map(l => Math.exp(l - maxL));
+  const sum = exps.reduce((a, b) => a + b, 0);
+  let x0 = 0, y0 = 0;
+  for (let i = 0; i < FIVE_COASTAL_CITIES.length; i++) {
+    const wi = exps[i] / sum;
+    x0 += wi * FIVE_COASTAL_CITIES[i].mx;
+    y0 += wi * FIVE_COASTAL_CITIES[i].my;
+  }
+  return { x0, y0, ex: (mx - sa * x0) / s1a, ey: (my - sa * y0) / s1a };
+}
+
+const EARTH_LIN_ABAR = (() => {
+  const out = new Float64Array(1000);
+  let prod = 1.0;
+  for (let i = 0; i < 1000; i++) {
+    const b = 1e-4 + (0.02 - 1e-4) * (i / 999);
+    prod *= 1 - b;
+    out[i] = prod;
+  }
+  return out;
+})();
+
+/* ==================== CONCENTRIC-SHELLS EARTH EXPLORER (5 COASTAL CITIES, EXACT FLOW ODE) ==================== */
 function initShellExplorer() {
   const depthEl = $('shell-depth');
   if (!depthEl) return;
 
-  const cx = 225, cy = 205, R = 165, Rmod = 4.0, S = Rmod / R;
-  const cities = [
-    { name: 'New York',  ang: -50,  color: '#ffc67b', lx: 10,  ly: -6, anchor: 'start' },
-    { name: 'London',    ang: -12,  color: '#7cc7ff', lx: 10,  ly: 4,  anchor: 'start' },
-    { name: 'Rio',       ang: 46,   color: '#c8a8ff', lx: 10,  ly: 12, anchor: 'start' },
-    { name: 'Cape Town', ang: 128,  color: '#f5a97f', lx: -8,  ly: 16, anchor: 'end'   },
-    { name: 'Tokyo',     ang: -146, color: '#ff94b8', lx: -8,  ly: -6, anchor: 'end'   },
-  ].map(c => {
-    const rad = c.ang * Math.PI / 180;
-    const x = cx + R * Math.cos(rad);
-    const y = cy + R * Math.sin(rad);
-    return { ...c, x, y, mx: (x - cx) * S, my: (y - cy) * S };
-  });
+  const cx = 225, cy = 205, R = 165, S = 4.0 / R;
+  const cities = FIVE_COASTAL_CITIES.map(c => ({ ...c, x: cx + c.mx / S, y: cy + c.my / S }));
 
-  function exactU(mx, my, t) {
-    const sig = Math.max(0.01, 1 - t);
-    const inv2s2 = -0.5 / (sig * sig);
-    const logs = cities.map(c => ((mx - t * c.mx) ** 2 + (my - t * c.my) ** 2) * inv2s2);
-    const maxL = Math.max(...logs);
-    const exps = logs.map(l => Math.exp(l - maxL));
-    const sum = exps.reduce((a, b) => a + b, 0);
-    const w = exps.map(v => v / sum);
-    let meanX = 0, meanY = 0;
-    for (let i = 0; i < cities.length; i++) {
-      meanX += w[i] * cities[i].mx;
-      meanY += w[i] * cities[i].my;
-    }
-    return { ux: (meanX - mx) / sig, uy: (meanY - my) / sig, w };
-  }
-
-  // Precompute exact 5-city Flow Matching ODE trajectory from core start (0.55, -0.55) -> New York
+  // Precompute exact 5-city Flow Matching ODE from core start (0.93, -0.29) -> New York
   const N = 99;
   const dt = 0.99 / N;
   const traj = [];
-  let mx = 0.55, my = -0.55;
+  let mx = 0.93, my = -0.29;
   for (let i = 0; i <= N; i++) {
     const t = i * dt;
-    const info = exactU(mx, my, t);
-    traj.push({
-      t,
-      x: cx + mx / S,
-      y: cy + my / S,
-      ux: info.ux,
-      uy: info.uy,
-      w: info.w,
-    });
+    const info = exactFiveCityFlow(mx, my, t);
+    traj.push({ t, x: cx + mx / S, y: cy + my / S, ux: info.ux, uy: info.uy, w: info.w });
     if (i < N) {
-      const k2 = exactU(mx + 0.5 * dt * info.ux, my + 0.5 * dt * info.uy, t + 0.5 * dt);
+      const k2 = exactFiveCityFlow(mx + 0.5 * dt * info.ux, my + 0.5 * dt * info.uy, t + 0.5 * dt);
       mx += dt * k2.ux;
       my += dt * k2.uy;
     }
   }
 
-  // Render static 5 cities + straight reference chord + faint full ODE curve
   $('shell-cities').innerHTML = cities.map(c =>
     `<circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="6" fill="${c.color}"/>` +
-    `<text x="${(c.x + c.lx).toFixed(1)}" y="${(c.y + c.ly).toFixed(1)}" text-anchor="${c.anchor}" font-family="Inter,sans-serif" font-size="12.5" font-weight="600" fill="${c.color}">${c.name}</text>`
+    `<text x="${(c.x + c.lx).toFixed(1)}" y="${(c.y + c.ly).toFixed(1)}" text-anchor="${c.anchor}" font-family="Inter,sans-serif" font-size="12" font-weight="600" fill="${c.color}">${c.name}</text>`
   ).join('');
 
   const startPt = traj[0];
@@ -1130,11 +1152,9 @@ function initShellExplorer() {
     $('shell-probe').setAttribute('cx', cur.x.toFixed(1));
     $('shell-probe').setAttribute('cy', cur.y.toFixed(1));
 
-    // Bold pink traveled path up to current stage
     const traveled = traj.slice(0, idx + 1).map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
     $('shell-followed-path').setAttribute('d', traveled);
 
-    // Competing city pull rays (opacity & width reflect exact posterior weight w_i)
     $('shell-rays').innerHTML = cities.map((c, i) => {
       const wi = cur.w[i];
       if (wi < 0.015) return '';
@@ -1143,7 +1163,6 @@ function initShellExplorer() {
       return `<line x1="${cur.x.toFixed(1)}" y1="${cur.y.toFixed(1)}" x2="${c.x.toFixed(1)}" y2="${c.y.toFixed(1)}" stroke="${c.color}" stroke-opacity="${op}" stroke-width="${sw}" stroke-dasharray="5 4"/>`;
     }).join('');
 
-    // Learned velocity arrow (teal), pointing tangent to the actual followed path
     const uMag = Math.hypot(cur.ux, cur.uy) || 1;
     const ux = cur.ux / uMag, uy = cur.uy / uMag;
     const arrowLen = idx >= N - 2 ? 14 : 46;
@@ -1159,8 +1178,8 @@ function initShellExplorer() {
     $('shell-avg-head').setAttribute('points', `${tipX.toFixed(1)},${tipY.toFixed(1)} ${bx1.toFixed(1)},${by1.toFixed(1)} ${bx2.toFixed(1)},${by2.toFixed(1)}`);
 
     const tStr = cur.t.toFixed(2);
-    const stage = idx < 22 ? `Core (t = ${tStr} · all 5 cities pull)`
-      : idx < 65 ? `Mid-mantle (t = ${tStr} · NY & London duel)`
+    const stage = idx < 22 ? `Core (t = ${tStr} · all 5 coastal cities pull)`
+      : idx < 62 ? `Mid-mantle (t = ${tStr} · New York & Lisbon duel)`
       : `Near crust (t = ${tStr} · New York wins)`;
     $('shell-stage-label').textContent = stage;
 
@@ -1170,22 +1189,38 @@ function initShellExplorer() {
       .sort((a, b) => b.pct - a.pct)
       .map(o => `${o.name} ${o.pct}%`)
       .join(' · ');
-    $('shell-readout').textContent = `Plausible cities pulling at t = ${tStr}: ${topWeights}`;
+    $('shell-readout').textContent = `Plausible coastal cities pulling at t = ${tStr}: ${topWeights}`;
   }
 
   depthEl.addEventListener('input', render);
   render();
 }
 
-/* ==================== STEP-BUDGET RACE (DDPM vs DDIM vs FLOW) ==================== */
+/* ==================== STEP-BUDGET RACE (EXACT 5-CITY DDPM vs DDIM vs FLOW) ==================== */
 function initStepRaceExplorer() {
   const stepsEl = $('race-steps');
   const reseedBtn = $('race-reseed');
   if (!stepsEl) return;
 
-  let seed = 11;
-  const start = { x: -10, y: 12 };   // inside Earth's core (r ≈ 15.6)
-  const target = { x: 71, y: -58 };  // New York on radius-92 crust
+  let seed = 17;
+  const Rpx = 86, S = 4.0 / Rpx;
+  const startMod = { x: 0.93, y: -0.29 };
+  const nyMod = FIVE_COASTAL_CITIES[0];
+
+  // Draw all 5 real coastal cities on every panel
+  const citiesMarkup = FIVE_COASTAL_CITIES.map(c => {
+    const x = c.mx / S, y = c.my / S;
+    const tx = (c.mx / S) * 1.15, ty = (c.my / S) * 1.15 + 3.5;
+    return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${c.short === 'NY' ? 4.8 : 3.6}" fill="${c.color}"/>` +
+      `<text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="9.5" font-weight="600" fill="${c.color}">${c.short}</text>`;
+  }).join('');
+  ['race-ddpm-cities', 'race-ddim-cities', 'race-flow-cities'].forEach(id => { $(id).innerHTML = citiesMarkup; });
+
+  // Faint straight chord on Flow panel so curvature is unmistakably visible
+  $('race-flow-chord').setAttribute('x1', (startMod.x / S).toFixed(1));
+  $('race-flow-chord').setAttribute('y1', (startMod.y / S).toFixed(1));
+  $('race-flow-chord').setAttribute('x2', (nyMod.mx / S).toFixed(1));
+  $('race-flow-chord').setAttribute('y2', (nyMod.my / S).toFixed(1));
 
   function seededRand(s) {
     let a = (s >>> 0) || 1;
@@ -1203,113 +1238,93 @@ function initStepRaceExplorer() {
     return [m * Math.cos(2 * Math.PI * u2), m * Math.sin(2 * Math.PI * u2)];
   }
 
-  // Smooth curved VP ideal trajectory y_vp(u) for u in [0,1] (quarter-circle arc in signal/noise)
-  function vpPoint(u) {
-    const theta = u * Math.PI / 2;
-    const sig = Math.sin(theta);
-    const noi = Math.cos(theta);
-    // Slight tangential swirl from curved VP schedule + non-radial initial noise
-    const bend = Math.sin(Math.PI * u) * 26;
-    const dx = target.x - start.x, dy = target.y - start.y;
-    const len = Math.hypot(dx, dy);
-    const nx = -dy / len, ny = dx / len;
-    return {
-      x: noi * start.x + sig * target.x + nx * bend,
-      y: noi * start.y + sig * target.y + ny * bend,
-    };
-  }
-
-  // Tangent velocity of the curved VP curve at u
-  function vpTangent(u) {
-    const h = 1e-3;
-    const a = vpPoint(Math.max(0, u - h)), b = vpPoint(Math.min(1, u + h));
-    const span = Math.min(1, u + h) - Math.max(0, u - h);
-    return { x: (b.x - a.x) / span, y: (b.y - a.y) / span };
-  }
-
-  // Flow Matching trajectory: gentle core turn in [0, 0.18], then straight beam to New York
-  function flowVelocity(x, y, u) {
-    const rem = Math.max(0.04, 1 - u);
-    const corePull = Math.exp(-u * 14) * 14;
-    const aimX = target.x - corePull * 0.4;
-    const aimY = target.y + corePull * 0.6;
-    return { x: (aimX - x) / rem, y: (aimY - y) / rem };
-  }
-
-  function drawTrack(pathId, dotsId, pts, color) {
-    const d = pts.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
-    $(pathId).setAttribute('d', d);
-    const g = $(dotsId);
-    g.innerHTML = pts.map((p, i) => {
-      const r = i === pts.length - 1 ? 4.2 : (pts.length <= 14 ? 2.6 : 1.7);
-      const op = i === pts.length - 1 ? 1 : 0.78;
-      return `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r}" fill="${color}" opacity="${op}"/>`;
+  function drawTrack(pathId, dotsId, ptsMod, color) {
+    const pts = ptsMod.map(p => ({ x: p.x / S, y: p.y / S }));
+    $(pathId).setAttribute('d', pts.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' '));
+    $(dotsId).innerHTML = pts.map((p, i) => {
+      const r = i === pts.length - 1 ? 4.2 : (pts.length <= 12 ? 2.5 : 1.6);
+      return `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r}" fill="${color}" opacity="${i === pts.length - 1 ? 1 : 0.8}"/>`;
     }).join('');
+  }
+
+  function nearestCity(pt) {
+    let best = FIVE_COASTAL_CITIES[0], bestD = Infinity;
+    for (const c of FIVE_COASTAL_CITIES) {
+      const d = Math.hypot(pt.x - c.mx, pt.y - c.my);
+      if (d < bestD) { bestD = d; best = c; }
+    }
+    return { city: best, dist: bestD };
   }
 
   function render() {
     const steps = Number(stepsEl.value);
-    $('race-steps-val').textContent = `${steps} ${steps === 1 ? 'step' : 'steps'}`;
-    const du = 1 / steps;
+    $('race-steps-val').textContent = `${steps} steps`;
     const rand = seededRand(seed);
 
-    // 1. DDPM: follows curved VP tangent + fresh sideways random kicks (larger when steps are coarse)
-    const ddpmPts = [{ ...start }];
-    let dx = start.x, dy = start.y;
+    // Build strided linear-schedule indices (999 -> 0) matching Earth DDPM
+    const idxList = Array.from({ length: steps }, (_, i) => Math.round((999 * (steps - 1 - i)) / (steps - 1)));
+
+    // 1. Exact 5-city DDPM (eta = 1)
+    const ddpmPts = [{ ...startMod }];
+    let dx = startMod.x, dy = startMod.y;
     for (let i = 0; i < steps; i++) {
-      const u = i * du;
-      const v = vpTangent(u);
-      // Pull gently back toward ideal VP curve + inject per-step stochastic jitter
-      const ref = vpPoint(u);
+      const a = EARTH_LIN_ABAR[idxList[i]];
+      const aPrev = i + 1 < steps ? EARTH_LIN_ABAR[idxList[i + 1]] : 1.0;
+      const { x0, y0, ex, ey } = exactFiveCityVPClean(dx, dy, a);
+      const sig = i + 1 < steps ? Math.sqrt((1 - aPrev) / (1 - a)) * Math.sqrt(Math.max(0, 1 - a / aPrev)) : 0;
+      const dir = Math.sqrt(Math.max(0, 1 - aPrev - sig * sig));
       const [gx, gy] = gaussianPair(rand);
-      const noiseScale = i === steps - 1 ? 0 : Math.sqrt(du) * 28 * (1 - 0.6 * u);
-      dx += du * (v.x + 1.8 * (ref.x - dx)) + noiseScale * gx;
-      dy += du * (v.y + 1.8 * (ref.y - dy)) + noiseScale * gy;
+      dx = Math.sqrt(aPrev) * x0 + dir * ex + sig * gx;
+      dy = Math.sqrt(aPrev) * y0 + dir * ey + sig * gy;
       ddpmPts.push({ x: dx, y: dy });
     }
 
-    // 2. DDIM (eta = 0): zero sideways noise, deterministic Euler steps along the curved VP field
-    const ddimPts = [{ ...start }];
-    let ix = start.x, iy = start.y;
+    // 2. Exact 5-city DDIM (eta = 0)
+    const ddimPts = [{ ...startMod }];
+    let ix = startMod.x, iy = startMod.y;
     for (let i = 0; i < steps; i++) {
-      const u = i * du;
-      const v = vpTangent(u);
-      const ref = vpPoint(u);
-      ix += du * (v.x + 0.9 * (ref.x - ix));
-      iy += du * (v.y + 0.9 * (ref.y - iy));
+      const a = EARTH_LIN_ABAR[idxList[i]];
+      const aPrev = i + 1 < steps ? EARTH_LIN_ABAR[idxList[i + 1]] : 1.0;
+      const { x0, y0, ex, ey } = exactFiveCityVPClean(ix, iy, a);
+      ix = Math.sqrt(aPrev) * x0 + Math.sqrt(1 - aPrev) * ex;
+      iy = Math.sqrt(aPrev) * y0 + Math.sqrt(1 - aPrev) * ey;
       ddimPts.push({ x: ix, y: iy });
     }
 
-    // 3. Flow Matching: straight constant-velocity midpoint integration
-    const flowPts = [{ ...start }];
-    let fx = start.x, fy = start.y;
+    // 3. Exact 5-city Flow Matching (midpoint ODE) — curved path matching explorer above!
+    const flowPts = [{ ...startMod }];
+    let fx = startMod.x, fy = startMod.y;
+    const dt = 0.99 / steps;
     for (let i = 0; i < steps; i++) {
-      const u = i * du;
-      const k1 = flowVelocity(fx, fy, u);
-      const k2 = flowVelocity(fx + 0.5 * du * k1.x, fy + 0.5 * du * k1.y, Math.min(0.99, u + 0.5 * du));
-      fx += du * k2.x;
-      fy += du * k2.y;
+      const t = i * dt;
+      const k1 = exactFiveCityFlow(fx, fy, t);
+      const k2 = exactFiveCityFlow(fx + 0.5 * dt * k1.ux, fy + 0.5 * dt * k1.uy, t + 0.5 * dt);
+      fx += dt * k2.ux;
+      fy += dt * k2.uy;
       flowPts.push({ x: fx, y: fy });
     }
 
     drawTrack('race-ddpm-path', 'race-ddpm-dots', ddpmPts, '#ff857a');
     drawTrack('race-ddim-path', 'race-ddim-dots', ddimPts, '#b79cff');
-    drawTrack('race-flow-path', 'race-flow-dots', flowPts, '#5eead4');
+    drawTrack('race-flow-path', 'race-flow-dots', flowPts, '#ff7597');
 
-    const err = p => Math.hypot(p.x - target.x, p.y - target.y);
-    const eDDPM = err(ddpmPts[ddpmPts.length - 1]);
-    const eDDIM = err(ddimPts[ddimPts.length - 1]);
-    const eFlow = err(flowPts[flowPts.length - 1]);
+    const nDDPM = nearestCity(ddpmPts[ddpmPts.length - 1]);
+    const nDDIM = nearestCity(ddimPts[ddimPts.length - 1]);
+    const nFlow = nearestCity(flowPts[flowPts.length - 1]);
+    const rDDPM = Math.hypot(ddpmPts[ddpmPts.length - 1].x, ddpmPts[ddpmPts.length - 1].y);
+    const rDDIM = Math.hypot(ddimPts[ddimPts.length - 1].x, ddimPts[ddimPts.length - 1].y);
 
-    $('race-ddpm-note').textContent = eDDPM > 14 ? `noisy · off target` : (steps < 25 ? `still zig-zagging` : `closer, still rough`);
-    $('race-ddim-note').textContent = eDDIM > 10 ? `smooth · cuts corner` : `smooth · hugs curve`;
-    $('race-flow-note').textContent = eFlow < 6 ? `straight · on target` : `nearly straight`;
+    $('race-ddpm-note').textContent = nDDPM.dist > 0.35
+      ? `noisy · misses (${rDDPM.toFixed(1)}/4)`
+      : `zig-zags → ${nDDPM.city.short}`;
+    $('race-ddim-note').textContent = nDDIM.dist > 0.35
+      ? `stuck mid-way (${rDDIM.toFixed(1)}/4)`
+      : `smooth → ${nDDIM.city.short}`;
+    $('race-flow-note').textContent = `curved beam → ${nFlow.city.short}`;
 
-    $('race-readout').textContent = steps <= 8
-      ? `At ${steps} steps: DDPM is tossed around by random kicks, DDIM is smooth but cuts the curved VP corner, while Flow Matching shoots almost straight onto New York.`
-      : steps <= 20
-      ? `At ${steps} steps: DDIM now hugs its curve smoothly to New York, Flow Matching stays straight and locked in, while DDPM still needs many more steps to average out its zig-zags.`
-      : `At ${steps} steps: DDIM and Flow Matching both land cleanly on New York, while DDPM is still visibly jagged (in practice DDPM uses 200–1,000 tiny steps).`;
+    $('race-readout').textContent = steps <= 5
+      ? `At ${steps} steps (exact 5-city math): DDPM zig-zags wildly, DDIM gets caught between New York & Lisbon short of the crust (r = ${rDDIM.toFixed(2)}/4), while Flow Matching curves smoothly right onto ${nFlow.city.name}.`
+      : `At ${steps} steps: DDIM now smoothly reaches ${nDDIM.city.name}, Flow Matching stays locked onto ${nFlow.city.name} along its gentle curve, while DDPM still zig-zags with random kicks (click "New noise" to watch DDPM jump between cities).`;
   }
 
   stepsEl.addEventListener('input', render);
