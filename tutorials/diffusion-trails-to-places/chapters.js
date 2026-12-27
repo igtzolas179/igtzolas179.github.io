@@ -733,12 +733,17 @@ x = x + σ_1² · s_θ(x, 1)               <span class="c">// final Tweedie step
           noise, DDIM gets stuck midway between New York and Lisbon, while Flow Matching follows its smooth curved
           path cleanly onto New York.
         </p>
-        <div class="explorer-controls" style="grid-template-columns:1fr auto;align-items:end;">
+        <div class="race-toolbar">
           <label for="race-steps">
-            <span>Sampling steps: <strong id="race-steps-val">4 steps</strong></span>
+            <span>Total steps: <strong id="race-steps-val">4 steps</strong> · <strong id="race-progress-val">showing 4 / 4</strong></span>
             <input id="race-steps" type="range" min="4" max="40" step="1" value="4">
           </label>
-          <button id="race-reseed" class="btn small quiet" type="button" title="Draw fresh DDPM random kicks">New noise ↻</button>
+          <div class="race-btns">
+            <button id="race-step-btn" class="btn small primary" type="button" title="Advance one sampling step at a time">Step +1 →</button>
+            <button id="race-reset-btn" class="btn small quiet" type="button" title="Rewind to step 0 in Earth's core">Reset (0)</button>
+            <button id="race-all-btn" class="btn small quiet" type="button" title="Jump to final step">Show all</button>
+            <button id="race-reseed" class="btn small quiet" type="button" title="Draw fresh DDPM random kicks">New noise ↻</button>
+          </div>
         </div>
         <svg id="race-plot" viewBox="0 0 700 280" role="img" aria-label="Three Earth cross-sections with 5 coastal cities comparing exact DDPM, DDIM, and Flow Matching at the same step budget.">
           <!-- Panel 1: DDPM -->
@@ -779,6 +784,23 @@ x = x + σ_1² · s_θ(x, 1)               <span class="c">// final Tweedie step
             <text id="race-flow-note" x="0" y="122" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="10.5" fill="var(--soft)"></text>
           </g>
         </svg>
+        <div class="race-eq-grid">
+          <div class="race-eq-card ddpm">
+            <h4>1 · DDPM update (stochastic)</h4>
+            <div class="eq-formula">$$x_{s} = \\sqrt{\\bar{\\alpha}_{s}}\\,\\hat{x}_0 + \\sqrt{1 - \\bar{\\alpha}_{s} - \\sigma_t^2}\\,\\hat{\\varepsilon} + \\sigma_t z$$</div>
+            <p>Uses clean estimate \\(\\hat{x}_0\\) + noise \\(\\hat{\\varepsilon}\\), then adds fresh random kick \\(\\sigma_t z\\). See <a href="#u03">Null Island &amp; VP</a>.</p>
+          </div>
+          <div class="race-eq-card ddim">
+            <h4>2 · DDIM update (\\(\\eta = 0\\))</h4>
+            <div class="eq-formula">$$x_{s} = \\sqrt{\\bar{\\alpha}_{s}}\\,\\hat{x}_0 + \\sqrt{1 - \\bar{\\alpha}_{s}}\\,\\hat{\\varepsilon}$$</div>
+            <p>Same denoiser as DDPM with \\(\\sigma_t = 0\\): smooth, zero random kicks, still curved by \\(\\sqrt{\\bar{\\alpha}_t}\\). See <a href="#u03">DDIM formula</a>.</p>
+          </div>
+          <div class="race-eq-card flow">
+            <h4>3 · Flow Matching (Midpoint ODE)</h4>
+            <div class="eq-formula">$$k_1 = u^*(x_t, t), \\quad x_{t+h} = x_t + h\\,u^*\\!\\bigl(x_t + \\tfrac{h}{2}k_1,\\, t + \\tfrac{h}{2}\\bigr)$$</div>
+            <p>Follows the averaged city velocity \\(u^* = (\\mathbb{E}[c|x_t]-x_t)/(1-t)\\) with no noise kick. See <a href="#u05">Flow Matching</a>.</p>
+          </div>
+        </div>
         <output id="race-readout" aria-live="polite"></output>
       </div>
     </div>

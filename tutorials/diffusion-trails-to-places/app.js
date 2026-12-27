@@ -1199,10 +1199,15 @@ function initShellExplorer() {
 /* ==================== STEP-BUDGET RACE (EXACT 5-CITY DDPM vs DDIM vs FLOW) ==================== */
 function initStepRaceExplorer() {
   const stepsEl = $('race-steps');
+  const stepBtn = $('race-step-btn');
+  const resetBtn = $('race-reset-btn');
+  const allBtn = $('race-all-btn');
   const reseedBtn = $('race-reseed');
   if (!stepsEl) return;
 
   let seed = 17;
+  let shownSteps = Number(stepsEl.value);
+  let cache = null;
   const Rpx = 86, S = 4.0 / Rpx;
   const startMod = { x: 0.93, y: -0.29 };
   const nyMod = FIVE_COASTAL_CITIES[0];
@@ -1216,7 +1221,6 @@ function initStepRaceExplorer() {
   }).join('');
   ['race-ddpm-cities', 'race-ddim-cities', 'race-flow-cities'].forEach(id => { $(id).innerHTML = citiesMarkup; });
 
-  // Faint straight chord on Flow panel so curvature is unmistakably visible
   $('race-flow-chord').setAttribute('x1', (startMod.x / S).toFixed(1));
   $('race-flow-chord').setAttribute('y1', (startMod.y / S).toFixed(1));
   $('race-flow-chord').setAttribute('x2', (nyMod.mx / S).toFixed(1));
@@ -1240,9 +1244,11 @@ function initStepRaceExplorer() {
 
   function drawTrack(pathId, dotsId, ptsMod, color) {
     const pts = ptsMod.map(p => ({ x: p.x / S, y: p.y / S }));
-    $(pathId).setAttribute('d', pts.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' '));
+    $(pathId).setAttribute('d', pts.length > 1
+      ? pts.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ')
+      : '');
     $(dotsId).innerHTML = pts.map((p, i) => {
-      const r = i === pts.length - 1 ? 4.2 : (pts.length <= 12 ? 2.5 : 1.6);
+      const r = i === pts.length - 1 ? 4.4 : (pts.length <= 12 ? 2.5 : 1.6);
       return `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r}" fill="${color}" opacity="${i === pts.length - 1 ? 1 : 0.8}"/>`;
     }).join('');
   }
@@ -1256,15 +1262,10 @@ function initStepRaceExplorer() {
     return { city: best, dist: bestD };
   }
 
-  function render() {
-    const steps = Number(stepsEl.value);
-    $('race-steps-val').textContent = `${steps} steps`;
+  function computePaths(steps) {
     const rand = seededRand(seed);
-
-    // Build strided linear-schedule indices (999 -> 0) matching Earth DDPM
     const idxList = Array.from({ length: steps }, (_, i) => Math.round((999 * (steps - 1 - i)) / (steps - 1)));
 
-    // 1. Exact 5-city DDPM (eta = 1)
     const ddpmPts = [{ ...startMod }];
     let dx = startMod.x, dy = startMod.y;
     for (let i = 0; i < steps; i++) {
@@ -1279,7 +1280,6 @@ function initStepRaceExplorer() {
       ddpmPts.push({ x: dx, y: dy });
     }
 
-    // 2. Exact 5-city DDIM (eta = 0)
     const ddimPts = [{ ...startMod }];
     let ix = startMod.x, iy = startMod.y;
     for (let i = 0; i < steps; i++) {
@@ -1291,7 +1291,6 @@ function initStepRaceExplorer() {
       ddimPts.push({ x: ix, y: iy });
     }
 
-    // 3. Exact 5-city Flow Matching (midpoint ODE) — curved path matching explorer above!
     const flowPts = [{ ...startMod }];
     let fx = startMod.x, fy = startMod.y;
     const dt = 0.99 / steps;
@@ -1303,32 +1302,74 @@ function initStepRaceExplorer() {
       fy += dt * k2.uy;
       flowPts.push({ x: fx, y: fy });
     }
+    return { steps, seed, ddpmPts, ddimPts, flowPts };
+  }
 
-    drawTrack('race-ddpm-path', 'race-ddpm-dots', ddpmPts, '#ff857a');
-    drawTrack('race-ddim-path', 'race-ddim-dots', ddimPts, '#b79cff');
-    drawTrack('race-flow-path', 'race-flow-dots', flowPts, '#ff7597');
+  function render() {
+    const steps = Number(stepsEl.value);
+    if (!cache || cache.steps !== steps || cache.seed !== seed) {
+      cache = computePaths(steps);
+    }
+    shownSteps = Math.max(0, Math.min(steps, shownSteps));
+    $('race-steps-val').textContent = `${steps} steps`;
+    $('race-progress-val').textContent = `step ${shownSteps} / ${steps}`;
 
-    const nDDPM = nearestCity(ddpmPts[ddpmPts.length - 1]);
-    const nDDIM = nearestCity(ddimPts[ddimPts.length - 1]);
-    const nFlow = nearestCity(flowPts[flowPts.length - 1]);
-    const rDDPM = Math.hypot(ddpmPts[ddpmPts.length - 1].x, ddpmPts[ddpmPts.length - 1].y);
-    const rDDIM = Math.hypot(ddimPts[ddimPts.length - 1].x, ddimPts[ddimPts.length - 1].y);
+    const ddpmSub = cache.ddpmPts.slice(0, shownSteps + 1);
+    const ddimSub = cache.ddimPts.slice(0, shownSteps + 1);
+    const flowSub = cache.flowPts.slice(0, shownSteps + 1);
 
-    $('race-ddpm-note').textContent = nDDPM.dist > 0.35
-      ? `noisy · misses (${rDDPM.toFixed(1)}/4)`
-      : `zig-zags → ${nDDPM.city.short}`;
-    $('race-ddim-note').textContent = nDDIM.dist > 0.35
-      ? `stuck mid-way (${rDDIM.toFixed(1)}/4)`
-      : `smooth → ${nDDIM.city.short}`;
+    drawTrack('race-ddpm-path', 'race-ddpm-dots', ddpmSub, '#ff857a');
+    drawTrack('race-ddim-path', 'race-ddim-dots', ddimSub, '#b79cff');
+    drawTrack('race-flow-path', 'race-flow-dots', flowSub, '#ff7597');
+
+    const lastD = ddpmSub[ddpmSub.length - 1];
+    const lastI = ddimSub[ddimSub.length - 1];
+    const lastF = flowSub[flowSub.length - 1];
+    const rD = Math.hypot(lastD.x, lastD.y);
+    const rI = Math.hypot(lastI.x, lastI.y);
+    const rF = Math.hypot(lastF.x, lastF.y);
+
+    if (shownSteps === 0) {
+      $('race-ddpm-note').textContent = `core start (r=${rD.toFixed(2)}/4)`;
+      $('race-ddim-note').textContent = `core start (r=${rI.toFixed(2)}/4)`;
+      $('race-flow-note').textContent = `core start (r=${rF.toFixed(2)}/4)`;
+      $('race-readout').textContent = `Step 0 / ${steps}: All three samplers start at the exact same point inside Earth’s core. Click "Step +1 →" to watch each hop side by side!`;
+      return;
+    }
+
+    if (shownSteps < steps) {
+      $('race-ddpm-note').textContent = `step ${shownSteps}: r=${rD.toFixed(2)}/4`;
+      $('race-ddim-note').textContent = `step ${shownSteps}: r=${rI.toFixed(2)}/4`;
+      $('race-flow-note').textContent = `step ${shownSteps}: r=${rF.toFixed(2)}/4`;
+      $('race-readout').textContent = `Step ${shownSteps} / ${steps}: Notice how DDPM jumps noisily (σ_t·z), DDIM moves smoothly along its curved VP schedule, and Flow Matching advances steadily along its averaged velocity.`;
+      return;
+    }
+
+    const nDDPM = nearestCity(lastD);
+    const nDDIM = nearestCity(lastI);
+    const nFlow = nearestCity(lastF);
+    $('race-ddpm-note').textContent = nDDPM.dist > 0.35 ? `noisy · misses (${rD.toFixed(1)}/4)` : `zig-zags → ${nDDPM.city.short}`;
+    $('race-ddim-note').textContent = nDDIM.dist > 0.35 ? `stuck mid-way (${rI.toFixed(1)}/4)` : `smooth → ${nDDIM.city.short}`;
     $('race-flow-note').textContent = `curved beam → ${nFlow.city.short}`;
 
     $('race-readout').textContent = steps <= 5
-      ? `At ${steps} steps (exact 5-city math): DDPM zig-zags wildly, DDIM gets caught between New York & Lisbon short of the crust (r = ${rDDIM.toFixed(2)}/4), while Flow Matching curves smoothly right onto ${nFlow.city.name}.`
-      : `At ${steps} steps: DDIM now smoothly reaches ${nDDIM.city.name}, Flow Matching stays locked onto ${nFlow.city.name} along its gentle curve, while DDPM still zig-zags with random kicks (click "New noise" to watch DDPM jump between cities).`;
+      ? `Finished (${steps}/${steps} steps): DDPM zig-zags wildly, DDIM gets caught between New York & Lisbon short of the crust (r = ${rI.toFixed(2)}/4), while Flow Matching curves smoothly right onto ${nFlow.city.name}.`
+      : `Finished (${steps}/${steps} steps): DDIM now smoothly reaches ${nDDIM.city.name}, Flow Matching stays locked onto ${nFlow.city.name} along its gentle curve, while DDPM still zig-zags with random kicks.`;
   }
 
-  stepsEl.addEventListener('input', render);
-  if (reseedBtn) reseedBtn.addEventListener('click', () => { seed = (seed * 1664525 + 1013904223) >>> 0; render(); });
+  stepsEl.addEventListener('input', () => { shownSteps = Number(stepsEl.value); render(); });
+  if (stepBtn) stepBtn.addEventListener('click', () => {
+    const total = Number(stepsEl.value);
+    shownSteps = shownSteps >= total ? 1 : shownSteps + 1;
+    render();
+  });
+  if (resetBtn) resetBtn.addEventListener('click', () => { shownSteps = 0; render(); });
+  if (allBtn) allBtn.addEventListener('click', () => { shownSteps = Number(stepsEl.value); render(); });
+  if (reseedBtn) reseedBtn.addEventListener('click', () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    cache = null;
+    render();
+  });
   render();
 }
 
