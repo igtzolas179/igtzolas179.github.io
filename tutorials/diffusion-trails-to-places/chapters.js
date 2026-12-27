@@ -462,10 +462,11 @@ x = x + σ_1² · s_θ(x, 1)               <span class="c">// final Tweedie step
     <div class="toc-group">
       <a href="#u01"><i>01</i><span>The Unifying Equation: Tweedie’s score and Flow Matching’s velocity</span></a>
       <a href="#u02"><i>02</i><span>3D Earth: diving from cities by the sea to the core (DDPM vs. Flow)</span></a>
-      <a href="#u03"><i>03</i><span>2D Cities: Null Island (0, 0), v-prediction, and DDIM</span></a>
-      <a href="#u04"><i>04</i><span>Country Requests &amp; Classifier-Free Guidance (CFG)</span></a>
-      <a href="#u05"><i>05</i><span>Flow Matching: straight bridges, crossings, and the continuity equation</span></a>
-      <a href="#u06"><i>06</i><span>Side-by-side contract, VAE baseline &amp; methodological notes</span></a>
+      <a href="#u-ddpm-to-flow"><i>03</i><span>From DDPM to Flow Matching: filling Earth’s concentric shells with arrows</span></a>
+      <a href="#u03"><i>04</i><span>2D Cities: Null Island (0, 0), v-prediction, and DDIM</span></a>
+      <a href="#u04"><i>05</i><span>Country Requests &amp; Classifier-Free Guidance (CFG)</span></a>
+      <a href="#u05"><i>06</i><span>Flow Matching: straight bridges, crossings, and the continuity equation</span></a>
+      <a href="#u06"><i>07</i><span>Side-by-side contract, VAE baseline &amp; methodological notes</span></a>
     </div>
   </nav>
 
@@ -566,8 +567,130 @@ x = x + σ_1² · s_θ(x, 1)               <span class="c">// final Tweedie step
     </div>
   </section>
 
+  <section class="sec" id="u-ddpm-to-flow">
+    <div class="rail">03<br>DDPM →<br>Flow</div>
+    <div class="body">
+      <h2>From DDPM to Flow Matching: concentric shells filled with arrows</h2>
+      <p>
+        Cut Earth in half into nested concentric shells—from the inner core (\\(t = T\\)), through the middle of the
+        mantle (\\(t = M\\)), to just below the crust (\\(t = 1\\)), and finally the surface cities (\\(t = 0\\), such
+        as New York or Rio).
+      </p>
+      <p>
+        At every shell, training takes a corrupted point \\(x_t\\) and asks the network for a <strong>direction back
+        toward the starting city</strong>. Repeat this across every city and every shell, and the whole interior of
+        the sphere fills up with arrows—a learned wayfinding field.
+      </p>
+
+      <div class="explorer" id="shell-explorer">
+        <h3>Interactive Cross-Section: Drag from Core to Crust</h3>
+        <p class="muted">
+          Move a particle from Earth’s core (\\(t = T\\)) outward toward the crust (\\(t = 1\\)). Dashed arrows show
+          competing training pulls toward New York and Rio; the solid teal arrow is the <strong>learned average
+          direction</strong>.
+        </p>
+        <div class="explorer-controls" style="grid-template-columns:1fr;">
+          <label for="shell-depth">
+            <span>Position inside Earth: <strong id="shell-stage-label">Mid-mantle (t = M)</strong></span>
+            <input id="shell-depth" type="range" min="0" max="100" step="1" value="55">
+          </label>
+        </div>
+        <svg id="shell-plot" viewBox="0 0 700 390" role="img" aria-label="Concentric shells inside Earth showing arrows from the core, mantle, and near-crust pointing toward New York and Rio.">
+          <defs>
+            <radialGradient id="shellCoreGlow">
+              <stop offset="0%" stop-color="#5eead4" stop-opacity="0.32"/>
+              <stop offset="100%" stop-color="#5eead4" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+          <!-- Earth concentric shells -->
+          <circle cx="235" cy="195" r="165" fill="rgba(94,234,212,0.03)" stroke="var(--gold)" stroke-width="2" stroke-opacity="0.75"/>
+          <circle cx="235" cy="195" r="132" fill="none" stroke="var(--rule)" stroke-width="1.3" stroke-dasharray="4 5"/>
+          <circle cx="235" cy="195" r="88" fill="none" stroke="var(--rule)" stroke-width="1.3" stroke-dasharray="4 5"/>
+          <circle cx="235" cy="195" r="44" fill="url(#shellCoreGlow)"/>
+          <circle cx="235" cy="195" r="36" fill="none" stroke="var(--accent)" stroke-width="1.2" stroke-opacity="0.55"/>
+
+          <!-- Dynamic active shell highlight -->
+          <circle id="shell-active-ring" cx="235" cy="195" r="95" fill="none" stroke="var(--accent)" stroke-width="1.8" stroke-opacity="0.55"/>
+
+          <!-- Faint background training fans (matching concentric-shell sketch) -->
+          <g stroke="var(--gold)" stroke-opacity="0.22" stroke-width="1.2">
+            <line x1="259" y1="168" x2="365" y2="93"/>
+            <line x1="296" y1="132" x2="365" y2="93"/>
+            <line x1="336" y1="112" x2="365" y2="93"/>
+          </g>
+          <g stroke="#7cc7ff" stroke-opacity="0.22" stroke-width="1.2">
+            <line x1="260" y1="221" x2="361" y2="301"/>
+            <line x1="298" y1="258" x2="361" y2="301"/>
+            <line x1="332" y1="282" x2="361" y2="301"/>
+          </g>
+
+          <!-- Shell labels -->
+          <g fill="var(--soft)" font-family="JetBrains Mono,monospace" font-size="11.5">
+            <text x="235" y="199" text-anchor="middle" fill="var(--accent)">t = T</text>
+            <text x="235" y="120" text-anchor="middle">t = M</text>
+            <text x="235" y="76" text-anchor="middle">t = 1</text>
+            <text x="235" y="22" text-anchor="middle" fill="var(--gold)">t = 0 · surface cities</text>
+          </g>
+
+          <!-- Other coastal cities around crust -->
+          <g fill="var(--gold)" opacity="0.45">
+            <circle cx="92" cy="112" r="3"/><circle cx="71" cy="212" r="3"/><circle cx="118" cy="312" r="3"/>
+            <circle cx="220" cy="359" r="3"/><circle cx="182" cy="38" r="3"/><circle cx="294" cy="41" r="3"/>
+          </g>
+
+          <!-- Dynamic training candidate arrows + learned average arrow -->
+          <line id="shell-ray-ny" stroke="#ffc67b" stroke-width="2" stroke-dasharray="5 4"/>
+          <line id="shell-ray-rio" stroke="#7cc7ff" stroke-width="2" stroke-dasharray="5 4"/>
+          <line id="shell-avg-line" stroke="var(--accent)" stroke-width="3.4" stroke-linecap="round"/>
+          <polygon id="shell-avg-head" fill="var(--accent)"/>
+          <circle id="shell-probe" r="6.5" fill="var(--ink)" stroke="var(--accent)" stroke-width="2.2"/>
+
+          <!-- Starting cities: New York and Rio -->
+          <circle cx="365" cy="93" r="6.5" fill="#ffc67b"/>
+          <text x="378" y="88" font-family="Inter,sans-serif" font-size="13.5" font-weight="600" fill="#ffc67b">New York</text>
+          <circle cx="361" cy="301" r="6.5" fill="#7cc7ff"/>
+          <text x="374" y="314" font-family="Inter,sans-serif" font-size="13.5" font-weight="600" fill="#7cc7ff">Rio</text>
+
+          <!-- Clean right-hand visual legend -->
+          <g font-family="Inter,sans-serif" font-size="12.5" fill="var(--soft)">
+            <text x="462" y="136" fill="var(--ink)" font-weight="600">How the sphere fills with arrows</text>
+            <text x="462" y="160">• Near crust (t = 1): arrows lock</text>
+            <text x="472" y="178">onto one clear nearby city.</text>
+            <text x="462" y="206">• Mid-mantle (t = M): nearby city</text>
+            <text x="472" y="224">fans begin to overlap &amp; average.</text>
+            <text x="462" y="252">• Core (t = T): every city’s fan</text>
+            <text x="472" y="270">overlaps in the same cloud.</text>
+          </g>
+        </svg>
+        <output id="shell-readout" aria-live="polite"></output>
+      </div>
+
+      <h3>Why this bridges DDPM straight into Flow Matching</h3>
+      <p>
+        Once you see Earth filled with nested shells of arrows, the jump from DDPM to Flow Matching becomes effortless:
+      </p>
+      <ul>
+        <li><strong>In DDPM:</strong> each shell is a fuzzy Gaussian cloud whose average radius shrinks from the crust
+          toward the core. The network predicts the added noise \\(\\varepsilon\\)—its negative \\(-\\varepsilon\\)
+          points back toward the shrunken city on shell \\(t\\), and the reverse step nudges the point outward to
+          shell \\(t-1\\) (plus a little fresh noise).</li>
+        <li><strong>In Flow Matching:</strong> we skip the shrinking noise schedule and train directly on the
+          <strong>straight arrow from \\(x_t\\) on shell \\(t\\) to the surface city \\(c\\)</strong>.</li>
+      </ul>
+      <div class="math-block">$$\\begin{aligned}
+\\text{DDPM target:}&\\quad -\\varepsilon \\;\\text{points back toward the city on shell } t \\\\[4pt]
+\\text{Flow Matching target:}&\\quad u^*(x_t, t) = \\frac{\\mathbb{E}[c \\mid x_t] - x_t}{1 - t} \\;\\text{points straight to the surface}
+\\end{aligned}$$</div>
+      <div class="key">
+        <strong>One sentence to keep:</strong> DDPM learns a direction back toward the starting cities at every
+        concentric shell and steps outward noisily; Flow Matching learns that same shell-by-shell field as one smooth
+        straight-line velocity pointing straight to the surface.
+      </div>
+    </div>
+  </section>
+
   <section class="sec" id="u03">
-    <div class="rail">03<br>null island</div>
+    <div class="rail">04<br>null island</div>
     <div class="body">
       <h2>2D Cities: blooming out of Null Island (0, 0)</h2>
       <p>
@@ -614,7 +737,7 @@ x_{t-1} &= \\sqrt{\\bar{\\alpha}_{t-1}}\\,\\hat{x}_0 + \\sqrt{1 - \\bar{\\alpha}
   </section>
 
   <section class="sec" id="u04">
-    <div class="rail">04<br>guidance</div>
+    <div class="rail">05<br>guidance</div>
     <div class="body">
       <h2>Asking for a country: Classifier-Free Guidance (CFG)</h2>
       <p>
@@ -645,7 +768,7 @@ x_{t-1} &= \\sqrt{\\bar{\\alpha}_{t-1}}\\,\\hat{x}_0 + \\sqrt{1 - \\bar{\\alpha}
   </section>
 
   <section class="sec" id="u05">
-    <div class="rail">05<br>flow</div>
+    <div class="rail">06<br>flow</div>
     <div class="body">
       <h2>Flow Matching: straight lessons, curved journeys</h2>
       <p>
@@ -677,7 +800,7 @@ x_{t-1} &= \\sqrt{\\bar{\\alpha}_{t-1}}\\,\\hat{x}_0 + \\sqrt{1 - \\bar{\\alpha}
   </section>
 
   <section class="sec" id="u06">
-    <div class="rail">06<br>compare</div>
+    <div class="rail">07<br>compare</div>
     <div class="body">
       <h2>At a glance &amp; methodological notes</h2>
       <div class="table-scroll">

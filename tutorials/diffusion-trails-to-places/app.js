@@ -72,27 +72,17 @@ const dockFlatCtx = dockFlatCanvas.getContext('2d');
 let flatBgCache = null;
 
 /* ==================== THEME ==================== */
-function applyTheme(theme, persist = true) {
+function applyTheme(theme) {
   document.documentElement.dataset.theme = theme;
   $('theme-toggle').textContent = theme === 'dark' ? '☀ Light' : '☾ Dark';
-  if (persist) {
-    try {
-      localStorage.setItem('site-theme', theme);
-      localStorage.setItem('t2p-theme', theme);
-    } catch (_) {}
-  }
+  try { localStorage.setItem('t2p-theme', theme); } catch (_) {}
 }
 $('theme-toggle').addEventListener('click', () => {
-  applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark', true);
+  applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
 });
 try {
-  const saved = localStorage.getItem('site-theme') || localStorage.getItem('t2p-theme');
-  if (saved === 'light' || saved === 'dark') {
-    applyTheme(saved, false);
-  } else {
-    const sys = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-    applyTheme(sys, false);
-  }
+  const saved = localStorage.getItem('t2p-theme');
+  if (saved === 'light' || saved === 'dark') applyTheme(saved);
 } catch (_) {}
 
 /* ==================== ROUTING ==================== */
@@ -1057,11 +1047,91 @@ function initBlurExplorer() {
   render();
 }
 
+/* ==================== CONCENTRIC-SHELLS EARTH EXPLORER (DDPM -> FLOW) ==================== */
+function initShellExplorer() {
+  const depthEl = $('shell-depth');
+  if (!depthEl) return;
+
+  const cx = 235, cy = 195;
+  const ny = { x: 365, y: 93 };
+  const rio = { x: 361, y: 301 };
+
+  function render() {
+    const pct = Number(depthEl.value); // 0 = Core (t = T), 100 = Near crust (t = 1)
+    const frac = pct / 100;
+    const r = 36 + frac * 106; // 36 .. 142
+    // Probe angle gently drifts toward New York as it leaves the core
+    const angle = (-14 - frac * 16) * Math.PI / 180;
+    const px = cx + r * Math.cos(angle);
+    const py = cy + r * Math.sin(angle);
+
+    // Exact 2-city Gaussian posterior weights along linear bridge (1 - s) noise width
+    const s = 0.08 + frac * 0.84;
+    const sigmaPx = (1 - s) * 145;
+    const inv2s2 = 1 / (2 * sigmaPx * sigmaPx);
+    const dNY2 = (px - (cx + s * (ny.x - cx))) ** 2 + (py - (cy + s * (ny.y - cy))) ** 2;
+    const dRio2 = (px - (cx + s * (rio.x - cx))) ** 2 + (py - (cy + s * (rio.y - cy))) ** 2;
+    const m = Math.min(dNY2, dRio2);
+    const eNY = Math.exp(-(dNY2 - m) * inv2s2);
+    const eRio = Math.exp(-(dRio2 - m) * inv2s2);
+    const wNY = eNY / (eNY + eRio);
+    const wRio = eRio / (eNY + eRio);
+
+    // Conditional-average surface target E[c | x_t]
+    const tx = wNY * ny.x + wRio * rio.x;
+    const ty = wNY * ny.y + wRio * rio.y;
+    const dx = tx - px, dy = ty - py;
+    const dist = Math.hypot(dx, dy) || 1;
+    const arrowLen = Math.min(dist - 8, 56 + (1 - frac) * 34);
+    const ex = px + (dx / dist) * arrowLen;
+    const ey = py + (dy / dist) * arrowLen;
+    const ux = dx / dist, uy = dy / dist;
+
+    $('shell-active-ring').setAttribute('r', r.toFixed(1));
+    $('shell-probe').setAttribute('cx', px.toFixed(1));
+    $('shell-probe').setAttribute('cy', py.toFixed(1));
+
+    const rNY = $('shell-ray-ny');
+    rNY.setAttribute('x1', px.toFixed(1)); rNY.setAttribute('y1', py.toFixed(1));
+    rNY.setAttribute('x2', ny.x); rNY.setAttribute('y2', ny.y);
+    rNY.setAttribute('stroke-opacity', (0.18 + 0.82 * wNY).toFixed(2));
+    rNY.setAttribute('stroke-width', (1.2 + 1.8 * wNY).toFixed(1));
+
+    const rRio = $('shell-ray-rio');
+    rRio.setAttribute('x1', px.toFixed(1)); rRio.setAttribute('y1', py.toFixed(1));
+    rRio.setAttribute('x2', rio.x); rRio.setAttribute('y2', rio.y);
+    rRio.setAttribute('stroke-opacity', (0.12 + 0.85 * wRio).toFixed(2));
+    rRio.setAttribute('stroke-width', (1.0 + 1.8 * wRio).toFixed(1));
+
+    const avg = $('shell-avg-line');
+    avg.setAttribute('x1', px.toFixed(1)); avg.setAttribute('y1', py.toFixed(1));
+    avg.setAttribute('x2', ex.toFixed(1)); avg.setAttribute('y2', ey.toFixed(1));
+
+    const tipX = ex + ux * 4, tipY = ey + uy * 4;
+    const bx1 = ex - ux * 8 + uy * 5.5, by1 = ey - uy * 8 - ux * 5.5;
+    const bx2 = ex - ux * 8 - uy * 5.5, by2 = ey - uy * 8 + ux * 5.5;
+    $('shell-avg-head').setAttribute('points', `${tipX.toFixed(1)},${tipY.toFixed(1)} ${bx1.toFixed(1)},${by1.toFixed(1)} ${bx2.toFixed(1)},${by2.toFixed(1)}`);
+
+    const stage = pct < 25 ? 'Core (t ≈ T · high noise)'
+      : pct < 75 ? 'Mid-mantle (t ≈ M · medium noise)'
+      : 'Near crust (t ≈ 1 · low noise)';
+    $('shell-stage-label').textContent = stage;
+    const summary = pct < 25
+      ? 'Fans overlap heavily — the arrow averages both cities.'
+      : pct < 75
+      ? 'New York becomes more plausible — the average arrow bends toward it.'
+      : 'Only New York fits nearby — the learned arrow locks sharply onto it.';
+    $('shell-readout').textContent =
+      `Plausible origin weights: New York ${(wNY * 100).toFixed(0)}% · Rio ${(wRio * 100).toFixed(0)}% — ${summary}`;
+  }
+
+  depthEl.addEventListener('input', render);
+  render();
+}
+
 /* ==================== BOOT ==================== */
 async function initBackend() {
-  const params = new URLSearchParams(location.search);
-  const isStaticHost = location.hostname.endsWith('github.io') || location.protocol === 'file:';
-  const forceClient = params.get('client') === '1' || (isStaticHost && params.get('server') !== '1');
+  const forceClient = new URLSearchParams(location.search).get('client') === '1';
   const badge = $('runtime-badge');
   if (!forceClient) {
     try {
@@ -1090,6 +1160,7 @@ window.addEventListener('DOMContentLoaded', () => {
     renderMath($('view-unify'));
   }
   initBlurExplorer();
+  initShellExplorer();
   // Wire any inline preset buttons inside rendered chapters
   document.querySelectorAll('[data-preset]').forEach(btn => {
     if (!btn.dataset.bound) {
