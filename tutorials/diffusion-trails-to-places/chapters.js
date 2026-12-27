@@ -686,6 +686,79 @@ x = x + σ_1² · s_θ(x, 1)               <span class="c">// final Tweedie step
         concentric shell and steps outward noisily; Flow Matching learns that same shell-by-shell field as one smooth
         straight-line velocity pointing straight to the surface.
       </div>
+
+      <h3>Why they need very different numbers of steps (and where DDIM fits)</h3>
+      <p>
+        The number of sampling steps you need comes down to one simple question: <strong>how fast do the arrows change
+        as you climb through the shells?</strong>
+      </p>
+      <ul>
+        <li><strong>DDPM (many steps):</strong> gets shoved sideways by fresh random noise at every shell <em>and</em>
+          climbs a curved schedule—so an arrow goes stale immediately and you need hundreds of tiny steps.</li>
+        <li><strong>DDIM (the middle ground):</strong> uses the <em>exact same</em> trained DDPM network, but
+          <strong>turns off the sideways random shoves</strong> (\\(\\eta = 0\\)). The path turns smooth right away,
+          yet it still follows DDPM’s curved schedule—so 4 giant leaps cut the corner, while ~16–30 steps hug the curve
+          cleanly.</li>
+        <li><strong>Flow Matching (fewest steps):</strong> has no sideways shoves <em>and</em> trains on straight,
+          steady-speed arrows through the mantle—so the same signpost stays accurate over huge leaps.</li>
+      </ul>
+
+      <div class="explorer" id="step-race-explorer">
+        <h3>Interactive Step-Budget Race: Core → New York</h3>
+        <p class="muted">
+          Drag <strong>Steps</strong> from 4 up to 40 and watch each dot (one step) climb from Earth’s core toward
+          New York. Start at <strong>4 steps</strong> to see why straight arrows beat curved and noisy ones.
+        </p>
+        <div class="explorer-controls" style="grid-template-columns:1fr auto;align-items:end;">
+          <label for="race-steps">
+            <span>Sampling steps: <strong id="race-steps-val">4 steps</strong></span>
+            <input id="race-steps" type="range" min="4" max="40" step="1" value="4">
+          </label>
+          <button id="race-reseed" class="btn small quiet" type="button" title="Draw fresh DDPM random kicks">New noise ↻</button>
+        </div>
+        <svg id="race-plot" viewBox="0 0 700 265" role="img" aria-label="Three concentric Earth cross-sections comparing DDPM, DDIM, and Flow Matching at the same step budget.">
+          <!-- Panel 1: DDPM -->
+          <g transform="translate(116, 130)">
+            <circle r="92" fill="rgba(255,133,122,0.03)" stroke="var(--gold)" stroke-width="1.6" stroke-opacity="0.7"/>
+            <circle r="64" fill="none" stroke="var(--rule)" stroke-dasharray="3 4"/>
+            <circle r="36" fill="none" stroke="var(--rule)" stroke-dasharray="3 4"/>
+            <circle r="18" fill="rgba(94,234,212,0.12)" stroke="var(--accent)" stroke-opacity="0.4"/>
+            <path id="race-ddpm-path" fill="none" stroke="#ff857a" stroke-width="2.2" stroke-linejoin="round"/>
+            <g id="race-ddpm-dots"></g>
+            <circle cx="71" cy="-58" r="5" fill="#ffc67b"/>
+            <text x="64" y="-68" font-family="Inter,sans-serif" font-size="10.5" fill="#ffc67b">NY</text>
+            <text x="0" y="-108" text-anchor="middle" font-family="Inter,sans-serif" font-size="13" font-weight="650" fill="#ff857a">1 · DDPM</text>
+            <text id="race-ddpm-note" x="0" y="114" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="10.5" fill="var(--soft)"></text>
+          </g>
+          <!-- Panel 2: DDIM -->
+          <g transform="translate(350, 130)">
+            <circle r="92" fill="rgba(183,156,255,0.03)" stroke="var(--gold)" stroke-width="1.6" stroke-opacity="0.7"/>
+            <circle r="64" fill="none" stroke="var(--rule)" stroke-dasharray="3 4"/>
+            <circle r="36" fill="none" stroke="var(--rule)" stroke-dasharray="3 4"/>
+            <circle r="18" fill="rgba(94,234,212,0.12)" stroke="var(--accent)" stroke-opacity="0.4"/>
+            <path id="race-ddim-path" fill="none" stroke="#b79cff" stroke-width="2.4" stroke-linejoin="round"/>
+            <g id="race-ddim-dots"></g>
+            <circle cx="71" cy="-58" r="5" fill="#ffc67b"/>
+            <text x="64" y="-68" font-family="Inter,sans-serif" font-size="10.5" fill="#ffc67b">NY</text>
+            <text x="0" y="-108" text-anchor="middle" font-family="Inter,sans-serif" font-size="13" font-weight="650" fill="#b79cff">2 · DDIM (η = 0)</text>
+            <text id="race-ddim-note" x="0" y="114" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="10.5" fill="var(--soft)"></text>
+          </g>
+          <!-- Panel 3: Flow Matching -->
+          <g transform="translate(584, 130)">
+            <circle r="92" fill="rgba(94,234,212,0.03)" stroke="var(--gold)" stroke-width="1.6" stroke-opacity="0.7"/>
+            <circle r="64" fill="none" stroke="var(--rule)" stroke-dasharray="3 4"/>
+            <circle r="36" fill="none" stroke="var(--rule)" stroke-dasharray="3 4"/>
+            <circle r="18" fill="rgba(94,234,212,0.12)" stroke="var(--accent)" stroke-opacity="0.4"/>
+            <path id="race-flow-path" fill="none" stroke="#5eead4" stroke-width="2.4" stroke-linejoin="round"/>
+            <g id="race-flow-dots"></g>
+            <circle cx="71" cy="-58" r="5" fill="#ffc67b"/>
+            <text x="64" y="-68" font-family="Inter,sans-serif" font-size="10.5" fill="#ffc67b">NY</text>
+            <text x="0" y="-108" text-anchor="middle" font-family="Inter,sans-serif" font-size="13" font-weight="650" fill="#5eead4">3 · Flow Matching</text>
+            <text id="race-flow-note" x="0" y="114" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="10.5" fill="var(--soft)"></text>
+          </g>
+        </svg>
+        <output id="race-readout" aria-live="polite"></output>
+      </div>
     </div>
   </section>
 

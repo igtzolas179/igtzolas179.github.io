@@ -1129,6 +1129,146 @@ function initShellExplorer() {
   render();
 }
 
+/* ==================== STEP-BUDGET RACE (DDPM vs DDIM vs FLOW) ==================== */
+function initStepRaceExplorer() {
+  const stepsEl = $('race-steps');
+  const reseedBtn = $('race-reseed');
+  if (!stepsEl) return;
+
+  let seed = 11;
+  const start = { x: -10, y: 12 };   // inside Earth's core (r ≈ 15.6)
+  const target = { x: 71, y: -58 };  // New York on radius-92 crust
+
+  function seededRand(s) {
+    let a = (s >>> 0) || 1;
+    return () => {
+      a = (a + 0x6d2b79f5) >>> 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function gaussianPair(u) {
+    const u1 = Math.max(1e-9, u()), u2 = u();
+    const m = Math.sqrt(-2 * Math.log(u1));
+    return [m * Math.cos(2 * Math.PI * u2), m * Math.sin(2 * Math.PI * u2)];
+  }
+
+  // Smooth curved VP ideal trajectory y_vp(u) for u in [0,1] (quarter-circle arc in signal/noise)
+  function vpPoint(u) {
+    const theta = u * Math.PI / 2;
+    const sig = Math.sin(theta);
+    const noi = Math.cos(theta);
+    // Slight tangential swirl from curved VP schedule + non-radial initial noise
+    const bend = Math.sin(Math.PI * u) * 26;
+    const dx = target.x - start.x, dy = target.y - start.y;
+    const len = Math.hypot(dx, dy);
+    const nx = -dy / len, ny = dx / len;
+    return {
+      x: noi * start.x + sig * target.x + nx * bend,
+      y: noi * start.y + sig * target.y + ny * bend,
+    };
+  }
+
+  // Tangent velocity of the curved VP curve at u
+  function vpTangent(u) {
+    const h = 1e-3;
+    const a = vpPoint(Math.max(0, u - h)), b = vpPoint(Math.min(1, u + h));
+    const span = Math.min(1, u + h) - Math.max(0, u - h);
+    return { x: (b.x - a.x) / span, y: (b.y - a.y) / span };
+  }
+
+  // Flow Matching trajectory: gentle core turn in [0, 0.18], then straight beam to New York
+  function flowVelocity(x, y, u) {
+    const rem = Math.max(0.04, 1 - u);
+    const corePull = Math.exp(-u * 14) * 14;
+    const aimX = target.x - corePull * 0.4;
+    const aimY = target.y + corePull * 0.6;
+    return { x: (aimX - x) / rem, y: (aimY - y) / rem };
+  }
+
+  function drawTrack(pathId, dotsId, pts, color) {
+    const d = pts.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
+    $(pathId).setAttribute('d', d);
+    const g = $(dotsId);
+    g.innerHTML = pts.map((p, i) => {
+      const r = i === pts.length - 1 ? 4.2 : (pts.length <= 14 ? 2.6 : 1.7);
+      const op = i === pts.length - 1 ? 1 : 0.78;
+      return `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r}" fill="${color}" opacity="${op}"/>`;
+    }).join('');
+  }
+
+  function render() {
+    const steps = Number(stepsEl.value);
+    $('race-steps-val').textContent = `${steps} ${steps === 1 ? 'step' : 'steps'}`;
+    const du = 1 / steps;
+    const rand = seededRand(seed);
+
+    // 1. DDPM: follows curved VP tangent + fresh sideways random kicks (larger when steps are coarse)
+    const ddpmPts = [{ ...start }];
+    let dx = start.x, dy = start.y;
+    for (let i = 0; i < steps; i++) {
+      const u = i * du;
+      const v = vpTangent(u);
+      // Pull gently back toward ideal VP curve + inject per-step stochastic jitter
+      const ref = vpPoint(u);
+      const [gx, gy] = gaussianPair(rand);
+      const noiseScale = i === steps - 1 ? 0 : Math.sqrt(du) * 28 * (1 - 0.6 * u);
+      dx += du * (v.x + 1.8 * (ref.x - dx)) + noiseScale * gx;
+      dy += du * (v.y + 1.8 * (ref.y - dy)) + noiseScale * gy;
+      ddpmPts.push({ x: dx, y: dy });
+    }
+
+    // 2. DDIM (eta = 0): zero sideways noise, deterministic Euler steps along the curved VP field
+    const ddimPts = [{ ...start }];
+    let ix = start.x, iy = start.y;
+    for (let i = 0; i < steps; i++) {
+      const u = i * du;
+      const v = vpTangent(u);
+      const ref = vpPoint(u);
+      ix += du * (v.x + 0.9 * (ref.x - ix));
+      iy += du * (v.y + 0.9 * (ref.y - iy));
+      ddimPts.push({ x: ix, y: iy });
+    }
+
+    // 3. Flow Matching: straight constant-velocity midpoint integration
+    const flowPts = [{ ...start }];
+    let fx = start.x, fy = start.y;
+    for (let i = 0; i < steps; i++) {
+      const u = i * du;
+      const k1 = flowVelocity(fx, fy, u);
+      const k2 = flowVelocity(fx + 0.5 * du * k1.x, fy + 0.5 * du * k1.y, Math.min(0.99, u + 0.5 * du));
+      fx += du * k2.x;
+      fy += du * k2.y;
+      flowPts.push({ x: fx, y: fy });
+    }
+
+    drawTrack('race-ddpm-path', 'race-ddpm-dots', ddpmPts, '#ff857a');
+    drawTrack('race-ddim-path', 'race-ddim-dots', ddimPts, '#b79cff');
+    drawTrack('race-flow-path', 'race-flow-dots', flowPts, '#5eead4');
+
+    const err = p => Math.hypot(p.x - target.x, p.y - target.y);
+    const eDDPM = err(ddpmPts[ddpmPts.length - 1]);
+    const eDDIM = err(ddimPts[ddimPts.length - 1]);
+    const eFlow = err(flowPts[flowPts.length - 1]);
+
+    $('race-ddpm-note').textContent = eDDPM > 14 ? `noisy · off target` : (steps < 25 ? `still zig-zagging` : `closer, still rough`);
+    $('race-ddim-note').textContent = eDDIM > 10 ? `smooth · cuts corner` : `smooth · hugs curve`;
+    $('race-flow-note').textContent = eFlow < 6 ? `straight · on target` : `nearly straight`;
+
+    $('race-readout').textContent = steps <= 8
+      ? `At ${steps} steps: DDPM is tossed around by random kicks, DDIM is smooth but cuts the curved VP corner, while Flow Matching shoots almost straight onto New York.`
+      : steps <= 20
+      ? `At ${steps} steps: DDIM now hugs its curve smoothly to New York, Flow Matching stays straight and locked in, while DDPM still needs many more steps to average out its zig-zags.`
+      : `At ${steps} steps: DDIM and Flow Matching both land cleanly on New York, while DDPM is still visibly jagged (in practice DDPM uses 200–1,000 tiny steps).`;
+  }
+
+  stepsEl.addEventListener('input', render);
+  if (reseedBtn) reseedBtn.addEventListener('click', () => { seed = (seed * 1664525 + 1013904223) >>> 0; render(); });
+  render();
+}
+
 /* ==================== BOOT ==================== */
 async function initBackend() {
   const forceClient = new URLSearchParams(location.search).get('client') === '1';
@@ -1161,6 +1301,7 @@ window.addEventListener('DOMContentLoaded', () => {
   }
   initBlurExplorer();
   initShellExplorer();
+  initStepRaceExplorer();
   // Wire any inline preset buttons inside rendered chapters
   document.querySelectorAll('[data-preset]').forEach(btn => {
     if (!btn.dataset.bound) {
