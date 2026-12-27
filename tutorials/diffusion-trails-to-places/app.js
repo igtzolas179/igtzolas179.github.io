@@ -1047,82 +1047,130 @@ function initBlurExplorer() {
   render();
 }
 
-/* ==================== CONCENTRIC-SHELLS EARTH EXPLORER (DDPM -> FLOW) ==================== */
+/* ==================== CONCENTRIC-SHELLS EARTH EXPLORER (5 CITIES, EXACT FLOW ODE) ==================== */
 function initShellExplorer() {
   const depthEl = $('shell-depth');
   if (!depthEl) return;
 
-  const cx = 235, cy = 195;
-  const ny = { x: 365, y: 93 };
-  const rio = { x: 361, y: 301 };
+  const cx = 225, cy = 205, R = 165, Rmod = 4.0, S = Rmod / R;
+  const cities = [
+    { name: 'New York',  ang: -50,  color: '#ffc67b', lx: 10,  ly: -6, anchor: 'start' },
+    { name: 'London',    ang: -12,  color: '#7cc7ff', lx: 10,  ly: 4,  anchor: 'start' },
+    { name: 'Rio',       ang: 46,   color: '#c8a8ff', lx: 10,  ly: 12, anchor: 'start' },
+    { name: 'Cape Town', ang: 128,  color: '#f5a97f', lx: -8,  ly: 16, anchor: 'end'   },
+    { name: 'Tokyo',     ang: -146, color: '#ff94b8', lx: -8,  ly: -6, anchor: 'end'   },
+  ].map(c => {
+    const rad = c.ang * Math.PI / 180;
+    const x = cx + R * Math.cos(rad);
+    const y = cy + R * Math.sin(rad);
+    return { ...c, x, y, mx: (x - cx) * S, my: (y - cy) * S };
+  });
+
+  function exactU(mx, my, t) {
+    const sig = Math.max(0.01, 1 - t);
+    const inv2s2 = -0.5 / (sig * sig);
+    const logs = cities.map(c => ((mx - t * c.mx) ** 2 + (my - t * c.my) ** 2) * inv2s2);
+    const maxL = Math.max(...logs);
+    const exps = logs.map(l => Math.exp(l - maxL));
+    const sum = exps.reduce((a, b) => a + b, 0);
+    const w = exps.map(v => v / sum);
+    let meanX = 0, meanY = 0;
+    for (let i = 0; i < cities.length; i++) {
+      meanX += w[i] * cities[i].mx;
+      meanY += w[i] * cities[i].my;
+    }
+    return { ux: (meanX - mx) / sig, uy: (meanY - my) / sig, w };
+  }
+
+  // Precompute exact 5-city Flow Matching ODE trajectory from core start (0.55, -0.55) -> New York
+  const N = 99;
+  const dt = 0.99 / N;
+  const traj = [];
+  let mx = 0.55, my = -0.55;
+  for (let i = 0; i <= N; i++) {
+    const t = i * dt;
+    const info = exactU(mx, my, t);
+    traj.push({
+      t,
+      x: cx + mx / S,
+      y: cy + my / S,
+      ux: info.ux,
+      uy: info.uy,
+      w: info.w,
+    });
+    if (i < N) {
+      const k2 = exactU(mx + 0.5 * dt * info.ux, my + 0.5 * dt * info.uy, t + 0.5 * dt);
+      mx += dt * k2.ux;
+      my += dt * k2.uy;
+    }
+  }
+
+  // Render static 5 cities + straight reference chord + faint full ODE curve
+  $('shell-cities').innerHTML = cities.map(c =>
+    `<circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="6" fill="${c.color}"/>` +
+    `<text x="${(c.x + c.lx).toFixed(1)}" y="${(c.y + c.ly).toFixed(1)}" text-anchor="${c.anchor}" font-family="Inter,sans-serif" font-size="12.5" font-weight="600" fill="${c.color}">${c.name}</text>`
+  ).join('');
+
+  const startPt = traj[0];
+  const ny = cities[0];
+  $('shell-start-dot').setAttribute('cx', startPt.x.toFixed(1));
+  $('shell-start-dot').setAttribute('cy', startPt.y.toFixed(1));
+  $('shell-straight-chord').setAttribute('x1', startPt.x.toFixed(1));
+  $('shell-straight-chord').setAttribute('y1', startPt.y.toFixed(1));
+  $('shell-straight-chord').setAttribute('x2', ny.x.toFixed(1));
+  $('shell-straight-chord').setAttribute('y2', ny.y.toFixed(1));
+  $('shell-full-curve').setAttribute('d', traj.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' '));
 
   function render() {
-    const pct = Number(depthEl.value); // 0 = Core (t = T), 100 = Near crust (t = 1)
-    const frac = pct / 100;
-    const r = 36 + frac * 106; // 36 .. 142
-    // Probe angle gently drifts toward New York as it leaves the core
-    const angle = (-14 - frac * 16) * Math.PI / 180;
-    const px = cx + r * Math.cos(angle);
-    const py = cy + r * Math.sin(angle);
+    const idx = Math.max(0, Math.min(N, Number(depthEl.value)));
+    const cur = traj[idx];
+    const rNow = Math.hypot(cur.x - cx, cur.y - cy);
 
-    // Exact 2-city Gaussian posterior weights along linear bridge (1 - s) noise width
-    const s = 0.08 + frac * 0.84;
-    const sigmaPx = (1 - s) * 145;
-    const inv2s2 = 1 / (2 * sigmaPx * sigmaPx);
-    const dNY2 = (px - (cx + s * (ny.x - cx))) ** 2 + (py - (cy + s * (ny.y - cy))) ** 2;
-    const dRio2 = (px - (cx + s * (rio.x - cx))) ** 2 + (py - (cy + s * (rio.y - cy))) ** 2;
-    const m = Math.min(dNY2, dRio2);
-    const eNY = Math.exp(-(dNY2 - m) * inv2s2);
-    const eRio = Math.exp(-(dRio2 - m) * inv2s2);
-    const wNY = eNY / (eNY + eRio);
-    const wRio = eRio / (eNY + eRio);
+    $('shell-active-ring').setAttribute('r', Math.max(18, rNow).toFixed(1));
+    $('shell-probe').setAttribute('cx', cur.x.toFixed(1));
+    $('shell-probe').setAttribute('cy', cur.y.toFixed(1));
 
-    // Conditional-average surface target E[c | x_t]
-    const tx = wNY * ny.x + wRio * rio.x;
-    const ty = wNY * ny.y + wRio * rio.y;
-    const dx = tx - px, dy = ty - py;
-    const dist = Math.hypot(dx, dy) || 1;
-    const arrowLen = Math.min(dist - 8, 56 + (1 - frac) * 34);
-    const ex = px + (dx / dist) * arrowLen;
-    const ey = py + (dy / dist) * arrowLen;
-    const ux = dx / dist, uy = dy / dist;
+    // Bold pink traveled path up to current stage
+    const traveled = traj.slice(0, idx + 1).map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
+    $('shell-followed-path').setAttribute('d', traveled);
 
-    $('shell-active-ring').setAttribute('r', r.toFixed(1));
-    $('shell-probe').setAttribute('cx', px.toFixed(1));
-    $('shell-probe').setAttribute('cy', py.toFixed(1));
+    // Competing city pull rays (opacity & width reflect exact posterior weight w_i)
+    $('shell-rays').innerHTML = cities.map((c, i) => {
+      const wi = cur.w[i];
+      if (wi < 0.015) return '';
+      const op = (0.14 + 0.86 * wi).toFixed(2);
+      const sw = (1.0 + 2.0 * wi).toFixed(1);
+      return `<line x1="${cur.x.toFixed(1)}" y1="${cur.y.toFixed(1)}" x2="${c.x.toFixed(1)}" y2="${c.y.toFixed(1)}" stroke="${c.color}" stroke-opacity="${op}" stroke-width="${sw}" stroke-dasharray="5 4"/>`;
+    }).join('');
 
-    const rNY = $('shell-ray-ny');
-    rNY.setAttribute('x1', px.toFixed(1)); rNY.setAttribute('y1', py.toFixed(1));
-    rNY.setAttribute('x2', ny.x); rNY.setAttribute('y2', ny.y);
-    rNY.setAttribute('stroke-opacity', (0.18 + 0.82 * wNY).toFixed(2));
-    rNY.setAttribute('stroke-width', (1.2 + 1.8 * wNY).toFixed(1));
-
-    const rRio = $('shell-ray-rio');
-    rRio.setAttribute('x1', px.toFixed(1)); rRio.setAttribute('y1', py.toFixed(1));
-    rRio.setAttribute('x2', rio.x); rRio.setAttribute('y2', rio.y);
-    rRio.setAttribute('stroke-opacity', (0.12 + 0.85 * wRio).toFixed(2));
-    rRio.setAttribute('stroke-width', (1.0 + 1.8 * wRio).toFixed(1));
-
-    const avg = $('shell-avg-line');
-    avg.setAttribute('x1', px.toFixed(1)); avg.setAttribute('y1', py.toFixed(1));
-    avg.setAttribute('x2', ex.toFixed(1)); avg.setAttribute('y2', ey.toFixed(1));
+    // Learned velocity arrow (teal), pointing tangent to the actual followed path
+    const uMag = Math.hypot(cur.ux, cur.uy) || 1;
+    const ux = cur.ux / uMag, uy = cur.uy / uMag;
+    const arrowLen = idx >= N - 2 ? 14 : 46;
+    const ex = cur.x + ux * arrowLen, ey = cur.y + uy * arrowLen;
+    $('shell-avg-line').setAttribute('x1', cur.x.toFixed(1));
+    $('shell-avg-line').setAttribute('y1', cur.y.toFixed(1));
+    $('shell-avg-line').setAttribute('x2', ex.toFixed(1));
+    $('shell-avg-line').setAttribute('y2', ey.toFixed(1));
 
     const tipX = ex + ux * 4, tipY = ey + uy * 4;
     const bx1 = ex - ux * 8 + uy * 5.5, by1 = ey - uy * 8 - ux * 5.5;
     const bx2 = ex - ux * 8 - uy * 5.5, by2 = ey - uy * 8 + ux * 5.5;
     $('shell-avg-head').setAttribute('points', `${tipX.toFixed(1)},${tipY.toFixed(1)} ${bx1.toFixed(1)},${by1.toFixed(1)} ${bx2.toFixed(1)},${by2.toFixed(1)}`);
 
-    const stage = pct < 25 ? 'Core (t ≈ T · high noise)'
-      : pct < 75 ? 'Mid-mantle (t ≈ M · medium noise)'
-      : 'Near crust (t ≈ 1 · low noise)';
+    const tStr = cur.t.toFixed(2);
+    const stage = idx < 22 ? `Core (t = ${tStr} · all 5 cities pull)`
+      : idx < 65 ? `Mid-mantle (t = ${tStr} · NY & London duel)`
+      : `Near crust (t = ${tStr} · New York wins)`;
     $('shell-stage-label').textContent = stage;
-    const summary = pct < 25
-      ? 'Fans overlap heavily — the arrow averages both cities.'
-      : pct < 75
-      ? 'New York becomes more plausible — the average arrow bends toward it.'
-      : 'Only New York fits nearby — the learned arrow locks sharply onto it.';
-    $('shell-readout').textContent =
-      `Plausible origin weights: New York ${(wNY * 100).toFixed(0)}% · Rio ${(wRio * 100).toFixed(0)}% — ${summary}`;
+
+    const topWeights = cities
+      .map((c, i) => ({ name: c.name, pct: Math.round(cur.w[i] * 100) }))
+      .filter(o => o.pct >= 2)
+      .sort((a, b) => b.pct - a.pct)
+      .map(o => `${o.name} ${o.pct}%`)
+      .join(' · ');
+    $('shell-readout').textContent = `Plausible cities pulling at t = ${tStr}: ${topWeights}`;
   }
 
   depthEl.addEventListener('input', render);

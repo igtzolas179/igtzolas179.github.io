@@ -583,87 +583,105 @@ x = x + σ_1² · s_θ(x, 1)               <span class="c">// final Tweedie step
       </p>
 
       <div class="explorer" id="shell-explorer">
-        <h3>Interactive Cross-Section: Drag from Core to Crust</h3>
+        <h3>Interactive Cross-Section: 5 Cities, Learned Directions vs. Actual Curved Path</h3>
         <p class="muted">
-          Move a particle from Earth’s core (\\(t = T\\)) outward toward the crust (\\(t = 1\\)). Dashed arrows show
-          competing training pulls toward New York and Rio; the solid teal arrow is the <strong>learned average
-          direction</strong>.
+          <strong>Important:</strong> Flow Matching is <em>not</em> a straight line from your starting point to New York!
+          Drag <strong>Stage</strong> from the core to the crust to see the <strong>5 competing city pulls</strong>
+          (dashed), the <strong>learned average arrow</strong> (teal), and the <strong>actual path followed</strong>
+          (pink) bending away from the faint straight chord.
         </p>
         <div class="explorer-controls" style="grid-template-columns:1fr;">
           <label for="shell-depth">
-            <span>Position inside Earth: <strong id="shell-stage-label">Mid-mantle (t = M)</strong></span>
-            <input id="shell-depth" type="range" min="0" max="100" step="1" value="55">
+            <span>Journey stage: <strong id="shell-stage-label">Mid-mantle (t = 0.40)</strong></span>
+            <input id="shell-depth" type="range" min="0" max="99" step="1" value="40">
           </label>
         </div>
-        <svg id="shell-plot" viewBox="0 0 700 390" role="img" aria-label="Concentric shells inside Earth showing arrows from the core, mantle, and near-crust pointing toward New York and Rio.">
+        <svg id="shell-plot" viewBox="0 0 700 410" role="img" aria-label="Earth cross-section with 5 coastal cities showing competing pulls, the teal learned direction, and the pink curved Flow Matching trajectory.">
           <defs>
             <radialGradient id="shellCoreGlow">
-              <stop offset="0%" stop-color="#5eead4" stop-opacity="0.32"/>
+              <stop offset="0%" stop-color="#5eead4" stop-opacity="0.30"/>
               <stop offset="100%" stop-color="#5eead4" stop-opacity="0"/>
             </radialGradient>
           </defs>
           <!-- Earth concentric shells -->
-          <circle cx="235" cy="195" r="165" fill="rgba(94,234,212,0.03)" stroke="var(--gold)" stroke-width="2" stroke-opacity="0.75"/>
-          <circle cx="235" cy="195" r="132" fill="none" stroke="var(--rule)" stroke-width="1.3" stroke-dasharray="4 5"/>
-          <circle cx="235" cy="195" r="88" fill="none" stroke="var(--rule)" stroke-width="1.3" stroke-dasharray="4 5"/>
-          <circle cx="235" cy="195" r="44" fill="url(#shellCoreGlow)"/>
-          <circle cx="235" cy="195" r="36" fill="none" stroke="var(--accent)" stroke-width="1.2" stroke-opacity="0.55"/>
+          <circle cx="225" cy="205" r="165" fill="rgba(94,234,212,0.03)" stroke="var(--gold)" stroke-width="2" stroke-opacity="0.72"/>
+          <circle cx="225" cy="205" r="132" fill="none" stroke="var(--rule)" stroke-width="1.2" stroke-dasharray="4 5"/>
+          <circle cx="225" cy="205" r="88" fill="none" stroke="var(--rule)" stroke-width="1.2" stroke-dasharray="4 5"/>
+          <circle cx="225" cy="205" r="44" fill="url(#shellCoreGlow)"/>
+          <circle cx="225" cy="205" r="36" fill="none" stroke="var(--accent)" stroke-width="1.1" stroke-opacity="0.5"/>
 
-          <!-- Dynamic active shell highlight -->
-          <circle id="shell-active-ring" cx="235" cy="195" r="95" fill="none" stroke="var(--accent)" stroke-width="1.8" stroke-opacity="0.55"/>
+          <!-- Dynamic active shell ring -->
+          <circle id="shell-active-ring" cx="225" cy="205" r="80" fill="none" stroke="var(--accent)" stroke-width="1.5" stroke-opacity="0.45"/>
 
-          <!-- Faint background training fans (matching concentric-shell sketch) -->
-          <g stroke="var(--gold)" stroke-opacity="0.22" stroke-width="1.2">
-            <line x1="259" y1="168" x2="365" y2="93"/>
-            <line x1="296" y1="132" x2="365" y2="93"/>
-            <line x1="336" y1="112" x2="365" y2="93"/>
-          </g>
-          <g stroke="#7cc7ff" stroke-opacity="0.22" stroke-width="1.2">
-            <line x1="260" y1="221" x2="361" y2="301"/>
-            <line x1="298" y1="258" x2="361" y2="301"/>
-            <line x1="332" y1="282" x2="361" y2="301"/>
-          </g>
+          <!-- Faint straight chord (start -> New York) to highlight that Flow bends! -->
+          <line id="shell-straight-chord" stroke="var(--faint)" stroke-width="1.4" stroke-dasharray="2 5" opacity="0.65"/>
+
+          <!-- Faint full future ODE curve preview + bold pink traveled path -->
+          <path id="shell-full-curve" fill="none" stroke="#ff7597" stroke-width="1.6" stroke-dasharray="3 4" opacity="0.32"/>
+          <path id="shell-followed-path" fill="none" stroke="#ff7597" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+
+          <!-- Dynamic 5-city competing training pull rays -->
+          <g id="shell-rays"></g>
+
+          <!-- Learned velocity arrow (teal) tangent to the actual path -->
+          <line id="shell-avg-line" stroke="var(--accent)" stroke-width="3.2" stroke-linecap="round"/>
+          <polygon id="shell-avg-head" fill="var(--accent)"/>
+
+          <!-- Start marker & moving particle -->
+          <circle id="shell-start-dot" r="4" fill="var(--faint)"/>
+          <circle id="shell-probe" r="6.5" fill="var(--ink)" stroke="#ff7597" stroke-width="2.4"/>
 
           <!-- Shell labels -->
-          <g fill="var(--soft)" font-family="JetBrains Mono,monospace" font-size="11.5">
-            <text x="235" y="199" text-anchor="middle" fill="var(--accent)">t = T</text>
-            <text x="235" y="120" text-anchor="middle">t = M</text>
-            <text x="235" y="76" text-anchor="middle">t = 1</text>
-            <text x="235" y="22" text-anchor="middle" fill="var(--gold)">t = 0 · surface cities</text>
+          <g fill="var(--soft)" font-family="JetBrains Mono,monospace" font-size="11">
+            <text x="225" y="226" text-anchor="middle" fill="var(--accent)" opacity="0.8">core</text>
+            <text x="225" y="130" text-anchor="middle" opacity="0.75">mantle</text>
+            <text x="225" y="28" text-anchor="middle" fill="var(--gold)">Earth’s surface (5 cities)</text>
           </g>
 
-          <!-- Other coastal cities around crust -->
-          <g fill="var(--gold)" opacity="0.45">
-            <circle cx="92" cy="112" r="3"/><circle cx="71" cy="212" r="3"/><circle cx="118" cy="312" r="3"/>
-            <circle cx="220" cy="359" r="3"/><circle cx="182" cy="38" r="3"/><circle cx="294" cy="41" r="3"/>
-          </g>
+          <!-- 5 coastal cities rendered dynamically -->
+          <g id="shell-cities"></g>
 
-          <!-- Dynamic training candidate arrows + learned average arrow -->
-          <line id="shell-ray-ny" stroke="#ffc67b" stroke-width="2" stroke-dasharray="5 4"/>
-          <line id="shell-ray-rio" stroke="#7cc7ff" stroke-width="2" stroke-dasharray="5 4"/>
-          <line id="shell-avg-line" stroke="var(--accent)" stroke-width="3.4" stroke-linecap="round"/>
-          <polygon id="shell-avg-head" fill="var(--accent)"/>
-          <circle id="shell-probe" r="6.5" fill="var(--ink)" stroke="var(--accent)" stroke-width="2.2"/>
-
-          <!-- Starting cities: New York and Rio -->
-          <circle cx="365" cy="93" r="6.5" fill="#ffc67b"/>
-          <text x="378" y="88" font-family="Inter,sans-serif" font-size="13.5" font-weight="600" fill="#ffc67b">New York</text>
-          <circle cx="361" cy="301" r="6.5" fill="#7cc7ff"/>
-          <text x="374" y="314" font-family="Inter,sans-serif" font-size="13.5" font-weight="600" fill="#7cc7ff">Rio</text>
-
-          <!-- Clean right-hand visual legend -->
+          <!-- Clean right-hand legend -->
           <g font-family="Inter,sans-serif" font-size="12.5" fill="var(--soft)">
-            <text x="462" y="136" fill="var(--ink)" font-weight="600">How the sphere fills with arrows</text>
-            <text x="462" y="160">• Near crust (t = 1): arrows lock</text>
-            <text x="472" y="178">onto one clear nearby city.</text>
-            <text x="462" y="206">• Mid-mantle (t = M): nearby city</text>
-            <text x="472" y="224">fans begin to overlap &amp; average.</text>
-            <text x="462" y="252">• Core (t = T): every city’s fan</text>
-            <text x="472" y="270">overlaps in the same cloud.</text>
+            <text x="448" y="88" fill="var(--ink)" font-weight="650">What you are seeing</text>
+
+            <line x1="448" y1="112" x2="474" y2="112" stroke="#ffc67b" stroke-width="2" stroke-dasharray="4 3"/>
+            <text x="482" y="116" fill="var(--ink)">Competing city pulls</text>
+            <text x="482" y="133" font-size="11.5">Straight training pulls to each</text>
+            <text x="482" y="148" font-size="11.5">plausible city (brighter = stronger).</text>
+
+            <line x1="448" y1="176" x2="474" y2="176" stroke="var(--accent)" stroke-width="3.2"/>
+            <text x="482" y="180" fill="var(--accent)" font-weight="600">Learned direction u*(x, t)</text>
+            <text x="482" y="197" font-size="11.5">Weighted average of the pulls</text>
+            <text x="482" y="212" font-size="11.5">at this position and stage.</text>
+
+            <line x1="448" y1="240" x2="474" y2="240" stroke="#ff7597" stroke-width="3.2"/>
+            <text x="482" y="244" fill="#ff7597" font-weight="600">Actual followed path</text>
+            <text x="482" y="261" font-size="11.5">Curves smoothly as competing</text>
+            <text x="482" y="276" font-size="11.5">cities drop out one by one.</text>
+
+            <line x1="448" y1="304" x2="474" y2="304" stroke="var(--faint)" stroke-width="1.6" stroke-dasharray="2 4"/>
+            <text x="482" y="308">Straight line start → NY</text>
+            <text x="482" y="325" font-size="11.5">Shown for reference only—the</text>
+            <text x="482" y="340" font-size="11.5">particle does not walk this line!</text>
           </g>
         </svg>
         <output id="shell-readout" aria-live="polite"></output>
       </div>
+
+      <h3>Why Flow Matching curves—yet still beats DDPM on steps</h3>
+      <p>
+        Notice the subtle distinction right in the picture above: <strong>the individual training bridges are straight,
+        but the generated Flow Matching route is curved.</strong> Why?
+      </p>
+      <ul>
+        <li><strong>Inside the core (\\(t \\approx 0\\)):</strong> all five cities pull almost equally from every side,
+          so the averaged teal arrow points toward their shared middle—not straight at New York.</li>
+        <li><strong>Mid-mantle (\\(t \\approx 0.4\\)):</strong> Tokyo, Cape Town, and Rio drop out, leaving New York
+          and London dueling (53% vs. 47%)—so the pink path bends smoothly between them.</li>
+        <li><strong>Near the crust (\\(t \\approx 0.75\\)):</strong> New York wins cleanly (100%), and the final stretch
+          straightens out straight to the shore.</li>
+      </ul>
 
       <h3>Why this bridges DDPM straight into Flow Matching</h3>
       <p>
@@ -675,16 +693,17 @@ x = x + σ_1² · s_θ(x, 1)               <span class="c">// final Tweedie step
           points back toward the shrunken city on shell \\(t\\), and the reverse step nudges the point outward to
           shell \\(t-1\\) (plus a little fresh noise).</li>
         <li><strong>In Flow Matching:</strong> we skip the shrinking noise schedule and train directly on the
-          <strong>straight arrow from \\(x_t\\) on shell \\(t\\) to the surface city \\(c\\)</strong>.</li>
+          <strong>straight arrow from \\(x_t\\) on shell \\(t\\) to the surface city \\(c\\)</strong>. Averaging those
+          overlapping straight pulls produces the smooth pink curve above.</li>
       </ul>
       <div class="math-block">$$\\begin{aligned}
 \\text{DDPM target:}&\\quad -\\varepsilon \\;\\text{points back toward the city on shell } t \\\\[4pt]
-\\text{Flow Matching target:}&\\quad u^*(x_t, t) = \\frac{\\mathbb{E}[c \\mid x_t] - x_t}{1 - t} \\;\\text{points straight to the surface}
+\\text{Flow Matching target:}&\\quad u^*(x_t, t) = \\frac{\\mathbb{E}[c \\mid x_t] - x_t}{1 - t} \\;\\text{averages the pulls straight to the surface}
 \\end{aligned}$$</div>
       <div class="key">
         <strong>One sentence to keep:</strong> DDPM learns a direction back toward the starting cities at every
-        concentric shell and steps outward noisily; Flow Matching learns that same shell-by-shell field as one smooth
-        straight-line velocity pointing straight to the surface.
+        concentric shell and steps outward noisily; Flow Matching averages straight city-bound pulls into one smooth,
+        gently curved highway to the surface.
       </div>
 
       <h3>Why they need very different numbers of steps (and where DDIM fits)</h3>
@@ -699,8 +718,9 @@ x = x + σ_1² · s_θ(x, 1)               <span class="c">// final Tweedie step
           <strong>turns off the sideways random shoves</strong> (\\(\\eta = 0\\)). The path turns smooth right away,
           yet it still follows DDPM’s curved schedule—so 4 giant leaps cut the corner, while ~16–30 steps hug the curve
           cleanly.</li>
-        <li><strong>Flow Matching (fewest steps):</strong> has no sideways shoves <em>and</em> trains on straight,
-          steady-speed arrows through the mantle—so the same signpost stays accurate over huge leaps.</li>
+        <li><strong>Flow Matching (fewest steps):</strong> has no sideways shoves <em>and</em> its path only bends
+          gently where cities compete—becoming nearly straight through the mantle—so the same signpost stays accurate
+          over much larger leaps.</li>
       </ul>
 
       <div class="explorer" id="step-race-explorer">
