@@ -80,6 +80,22 @@ window.POSTS = [
     ]
   },
   {
+    title: "Building Teams of Superheroes: Dissecting Transformer Self-Attention",
+    section: "Tutorials",
+    featured: false,
+    visual: "attention",
+    accent: "rose",
+    date: "2026-12-28",
+    format: "Interactive · 8 steps + 5 live labs",
+    readTime: "25 min",
+    url: "./tutorials/transformer-superheroes/index.html",
+    summary: "Dissect Transformer Self-Attention from first principles using superhero teams (Spider-Man, Superman, Ronaldo, Batman). Blend isolated traits into contextual embeddings, explore Q/K/V as three expert committees, watch unscaled Softmax collapse without 1/√d_k, test causal -∞ masking, and compare 3 multi-head committees side-by-side — before revealing how every team is a sentence of tokens.",
+    tags: ["Transformers", "Self-Attention", "LLMs", "PyTorch"],
+    extras: [
+      { label: "PyTorch Attention (.py)", url: "./tutorials/transformer-superheroes/src/superhero_attention.py" }
+    ]
+  },
+  {
     title: "Neural Networks as a Journalist: From Dot Products to Graph Neural Networks",
     section: "Tutorials",
     featured: false,

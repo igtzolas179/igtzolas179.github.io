@@ -13,7 +13,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
 <script src="./site-theme.js"></script>
-<link rel="stylesheet" href="./style.css?v=20261225-1">
+<link rel="stylesheet" href="./style.css?v=20261228-1">
 </head>
 <body>
 <header class="site-head">
@@ -49,12 +49,12 @@
         <span>Live Float16 JS inference</span>
       </div>
       <div class="hero-stat">
-        <strong>25+ labs</strong>
+        <strong>30+ labs</strong>
         <span>Simulators &amp; live training</span>
       </div>
       <div class="hero-stat">
-        <strong>5 domains</strong>
-        <span>Diffusion · CUDA · RL · Trees · GNN</span>
+        <strong>6 domains</strong>
+        <span>Diffusion · CUDA · Attention · RL · Trees · GNN</span>
       </div>
     </div>
   </div>
@@ -103,7 +103,7 @@
   </footer>
 </div>
 
-<script src="./posts.js?v=20261225-1"></script>
+<script src="./posts.js?v=20261228-1"></script>
 <script>
 const cfg = window.SITE_CONFIG || {};
 const allPosts = (window.POSTS || []).slice();
@@ -214,6 +214,56 @@ function visualSVG(kind) {
       <polyline points="324,196 364,196 364,174 402,174 402,140 444,140 444,102 482,102 482,78 518,78" fill="none" stroke="#2dd4bf" stroke-width="2" stroke-dasharray="4 3"/>
       <circle cx="418" cy="134" r="4.5" fill="#f8fafc"/>
       <text x="322" y="212" fill="#94a3b8" font-family="JetBrains Mono,monospace" font-size="10">F_m = F_{m-1} + η·δ_leaf</text>
+    </svg>`;
+  }
+
+  if (kind === "attention") {
+    const cells = [
+      [1.0, -1, -1, -1],
+      [0.35, 0.65, -1, -1],
+      [0.24, 0.56, 0.20, -1],
+      [0.22, 0.44, 0.19, 0.15]
+    ];
+    let grid = "";
+    for (let r = 0; r < 4; r++) {
+      for (let c = 0; c < 4; c++) {
+        const v = cells[r][c];
+        const x = 310 + c * 52;
+        const y = 56 + r * 38;
+        if (v < 0) {
+          grid += `<rect x="${x}" y="${y}" width="46" height="32" rx="5" fill="#131c2b" stroke="#233046" stroke-dasharray="3 3"/>`;
+          grid += `<text x="${x + 23}" y="${y + 20}" text-anchor="middle" fill="#475569" font-family="JetBrains Mono,monospace" font-size="10">-∞</text>`;
+        } else {
+          const op = (0.18 + v * 0.78).toFixed(2);
+          grid += `<rect x="${x}" y="${y}" width="46" height="32" rx="5" fill="#f43f5e" fill-opacity="${op}" stroke="#fb7185" stroke-opacity="0.4"/>`;
+          grid += `<text x="${x + 23}" y="${y + 20}" text-anchor="middle" fill="${v > 0.5 ? '#0b1019' : '#ffe4e6'}" font-family="JetBrains Mono,monospace" font-size="10" font-weight="700">${Math.round(v * 100)}%</text>`;
+        }
+      }
+    }
+    return `<svg class="card-art" viewBox="0 0 560 260" role="img" aria-label="Q, K, V committees producing a causal lower-triangular self-attention matrix">
+      <rect width="560" height="260" fill="#0d111c"/>
+      <g stroke="#1c273b" stroke-width="1">
+        <line x1="0" y1="65" x2="560" y2="65"/><line x1="0" y1="130" x2="560" y2="130"/><line x1="0" y1="195" x2="560" y2="195"/>
+      </g>
+      <text x="22" y="27" fill="#94a3b8" font-family="JetBrains Mono,monospace" font-size="11" letter-spacing="0.08em">Q · Kᵀ / √d_k · CAUSAL MASK · MULTI-HEAD</text>
+      <!-- Left: 3 Committees -->
+      <rect x="24" y="56" width="224" height="44" rx="8" fill="#142038" stroke="#60a5fa" stroke-width="1.4"/>
+      <text x="40" y="75" fill="#93c5fd" font-family="JetBrains Mono,monospace" font-size="11" font-weight="700">Q · Query Committee</text>
+      <text x="40" y="91" fill="#94a3b8" font-family="JetBrains Mono,monospace" font-size="9.5">What each hero wants to GET</text>
+
+      <rect x="24" y="112" width="224" height="44" rx="8" fill="#102928" stroke="#2dd4bf" stroke-width="1.4"/>
+      <text x="40" y="131" fill="#5eead4" font-family="JetBrains Mono,monospace" font-size="11" font-weight="700">K · Key Committee</text>
+      <text x="40" y="147" fill="#94a3b8" font-family="JetBrains Mono,monospace" font-size="9.5">What each hero wants to GIVE</text>
+
+      <rect x="24" y="168" width="224" height="44" rx="8" fill="#231c3c" stroke="#c084fc" stroke-width="1.4"/>
+      <text x="40" y="187" fill="#d8b4fe" font-family="JetBrains Mono,monospace" font-size="11" font-weight="700">V · Value Committee</text>
+      <text x="40" y="203" fill="#94a3b8" font-family="JetBrains Mono,monospace" font-size="9.5">What each hero POSSESSES</text>
+
+      <path d="M248 78 L298 112" stroke="#60a5fa" stroke-width="1.8" stroke-dasharray="3 3"/>
+      <path d="M248 134 L298 134" stroke="#2dd4bf" stroke-width="1.8"/>
+      <path d="M248 190 L298 156" stroke="#c084fc" stroke-width="1.8" stroke-dasharray="3 3"/>
+      ${grid}
+      <text x="310" y="232" fill="#fda4af" font-family="JetBrains Mono,monospace" font-size="10.5">Teams → Sentences · Heroes → Tokens</text>
     </svg>`;
   }
 

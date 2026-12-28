@@ -1,0 +1,449 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Building Teams of Superheroes: an intuition-first interactive dissection of Transformer Self-Attention — contextual embeddings, Q/K/V committees, 1/sqrt(d_k) scaling, causal masking, and multi-head attention in PyTorch.">
+<title>Building Teams of Superheroes: Dissecting Self-Attention</title>
+<link rel="icon" type="image/svg+xml" href="../../favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<script src="../../site-theme.js"></script>
+<link rel="stylesheet" href="../../site-bar.css">
+<link rel="stylesheet" href="../diffusion-trails-to-places/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="./styles.css">
+<script src="../diffusion-trails-to-places/vendor/katex/katex.min.js" defer></script>
+<script src="../diffusion-trails-to-places/vendor/katex/auto-render.min.js" defer></script>
+</head>
+<body id="top" class="has-site-topbar">
+<header class="site-topbar" aria-label="Portfolio navigation">
+  <div class="site-topbar-inner">
+    <a class="site-topbar-home" href="../../index.html">← Home<span class="home-extra"> · Tutorials</span></a>
+    <nav class="site-topbar-nav" aria-label="Switch tutorial">
+      <a href="../diffusion-trails-to-places/index.html">Diffusion</a>
+      <a href="../cuda-on-t4/index.html">CUDA T4</a>
+      <a href="../tree-models-from-scratch/index.html">Tree Models</a>
+      <a href="../rl-fundamentals/index.html">Deep RL</a>
+      <a href="../nn-journalist/index.html">NN &amp; GNN</a>
+      <a href="./index.html" aria-current="page">Attention</a>
+    </nav>
+    <div class="site-topbar-actions">
+      <button class="site-topbar-theme" id="theme-toggle" type="button" aria-label="Toggle light and dark theme">☾ Dark</button>
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+<nav class="toc" aria-label="Contents">
+  <span class="toc-title">Contents</span>
+  <ol>
+    <li><a href="#glance">At a glance</a></li>
+    <li><a href="#contextual"><span class="n">1</span>Contextual Embeddings (Lab)</a></li>
+    <li><a href="#qkv-committees"><span class="n">2</span>3 Committees: Q, K, V (Lab)</a></li>
+    <li><a href="#scaling"><span class="n">3</span>Why Divide by √d_k? (Lab)</a></li>
+    <li><a href="#causal-mask"><span class="n">4</span>Causal Masking (Lab)</a></li>
+    <li><a href="#multi-head"><span class="n">5</span>Multi-Head Committees (Lab)</a></li>
+    <li><a href="#teams-to-sentences"><span class="n">6</span>Heroes → Tokens &amp; GPT</a></li>
+    <li><a href="#pytorch-code"><span class="n">7</span>PyTorch Code Walkthrough</a></li>
+  </ol>
+</nav>
+
+<main>
+  <div class="crumb" id="crumb" aria-live="polite"></div>
+
+  <header style="display:flex;flex-direction:column;gap:14px">
+    <span class="eyebrow">Transformers · Dissecting Self-Attention</span>
+    <h1>Building Teams of Superheroes: Self-Attention from First Principles</h1>
+    <p class="lede">Forget abstract Greek letters for a moment. Imagine assembling a team of superheroes — <b>Spider-Man</b>, <b>Superman</b>, <b>Ronaldo</b>, and <b>Batman</b>. Each hero starts as an isolated list of traits, then three expert committees ask what each hero wants to <b>get (Query)</b>, wants to <b>give (Key)</b>, and actually <b>possesses (Value)</b> — building the exact scaled, causal, multi-head self-attention inside every LLM.</p>
+  </header>
+
+  <!-- ==================== AT A GLANCE ==================== -->
+  <section id="glance">
+    <div class="big-idea rose">
+      <span class="bi-kicker">The Core Intuition in One Sentence</span>
+      <div class="bi-headline">Self-Attention is a learned recipe for turning isolated embeddings into contextual embeddings — by matching what each member wants to get (Q) against what every teammate wants to give (K).</div>
+      <p>Replace "superhero" with "token" and "team" with "sentence", and you have the heart of GPT, Llama, and every modern Transformer.</p>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Transformer Concept</th><th>Superhero Team Metaphor</th><th>Exact PyTorch Operation</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><b>Token Embedding \(x_i\)</b></td>
+            <td><span class="chip rose">Hero profile</span></td>
+            <td>Row \(i\) of <code>nn.Embedding(vocab, d_model)</code></td>
+          </tr>
+          <tr>
+            <td><b>Contextual Embedding</b></td>
+            <td><span class="chip teal">Team-blended hero</span></td>
+            <td>Left-multiply: <code>weights @ V</code></td>
+          </tr>
+          <tr>
+            <td><b>\(W_Q,\; W_K,\; W_V\)</b></td>
+            <td><span class="chip accent">3 expert committees</span></td>
+            <td>Three <code>nn.Linear(d_model, d_head)</code> questionnaires</td>
+          </tr>
+          <tr>
+            <td><b>\(\text{softmax}(QK^\top / \sqrt{d_k})\)</b></td>
+            <td><span class="chip purple">Where to find what you need</span></td>
+            <td>Dynamic row-stochastic blending matrix</td>
+          </tr>
+          <tr>
+            <td><b>Causal Mask (<code>-inf</code>)</b></td>
+            <td><span class="chip warn">Sequential roster building</span></td>
+            <td><code>scores.masked_fill(~tril, -inf)</code> before softmax</td>
+          </tr>
+          <tr>
+            <td><b>Multi-Head + \(W_O\)</b></td>
+            <td><span class="chip teal">Multiple specialized committees</span></td>
+            <td><code>out_proj(torch.cat(heads, dim=-1))</code></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ==================== 1. CONTEXTUAL EMBEDDINGS ==================== -->
+  <section id="contextual">
+    <div class="step-head">
+      <span class="eyebrow"><b>Step 1</b> · From Isolated Profiles to Contextual Mixtures</span>
+      <h2>An isolated hero becomes a contextual mixture of the team</h2>
+    </div>
+
+    <p>An <b>embedding</b> packs everything we know about one entity into a row of numbers. Take <b>Spider-Man</b> across 5 traits:</p>
+
+    <div class="profile-cards" aria-label="Spider-Man 5-trait embedding">
+      <div class="profile-card"><div class="p-num">0.9</div><div class="p-lbl">0 · Flexibility</div></div>
+      <div class="profile-card"><div class="p-num">0.3</div><div class="p-lbl">1 · Flying</div></div>
+      <div class="profile-card"><div class="p-num">0.7</div><div class="p-lbl">2 · Strong Foot</div></div>
+      <div class="profile-card"><div class="p-num">0.1</div><div class="p-lbl">3 · Show-off</div></div>
+      <div class="profile-card"><div class="p-num">0.9</div><div class="p-lbl">4 · Caring</div></div>
+    </div>
+
+    <p>Stacking Spider-Man, Superman, and Ronaldo as rows builds our <b>Team Matrix</b> \(X \in \mathbb{R}^{3 \times 5}\). On its own, Spider-Man's row ignores who else is on the team. To make his identity <b>contextual</b> — influenced by his teammates — we blend the rows of \(X\) by <b>left-multiplying</b> with a row of mixing weights:</p>
+    <div class="math">\[ \text{Spider-Man}_{\text{ctx}} \;=\; \begin{bmatrix} 0.5 & 0.3 & 0.2 \end{bmatrix} \begin{bmatrix} \text{— Spider-Man —} \\ \text{— Superman —} \\ \text{— Ronaldo —} \end{bmatrix} \;=\; 0.5\,\text{Spider-Man} + 0.3\,\text{Superman} + 0.2\,\text{Ronaldo} \]</div>
+
+    <div class="try-box">
+      <span class="try-title">Try this in Lab 1</span>
+      <ol>
+        <li>Click <b>Isolated (100% self)</b>, then click <b>Notebook blend (0.5 / 0.3 / 0.2)</b> — watch Spider-Man's <i>Flying</i> jump from <code>0.30</code> to <code>0.47</code> thanks to Superman!</li>
+        <li>Notice the catch: here <i>we</i> hand-typed <code>[0.5, 0.3, 0.2]</code>. The whole puzzle of Self-Attention is: <b>how does the network compute that blending matrix \(A\) automatically for any team?</b></li>
+      </ol>
+    </div>
+
+    <div class="lab" id="lab-blend">
+      <div class="lab-head">
+        <span class="eyebrow">Interactive Lab 1 · Left-Multiplying to Blend Teammates</span>
+        <div class="pill-row">
+          <button type="button" class="pill-btn" data-bpreset="isolated">Isolated</button>
+          <button type="button" class="pill-btn teal on" data-bpreset="notebook">Notebook (0.5/0.3/0.2)</button>
+          <button type="button" class="pill-btn" data-bpreset="equal">Equal avg</button>
+          <button type="button" class="pill-btn" data-bpreset="superman">Mostly Superman</button>
+        </div>
+      </div>
+
+      <div class="slider-list">
+        <label class="slider-row"><span>w(Spider-Man)</span><input id="bw-0" type="range" min="0" max="1" step="0.05" value="0.5"><span class="num" id="bw-val-0">50%</span></label>
+        <label class="slider-row"><span>w(Superman)</span><input id="bw-1" type="range" min="0" max="1" step="0.05" value="0.3"><span class="num" id="bw-val-1">30%</span></label>
+        <label class="slider-row"><span>w(Ronaldo)</span><input id="bw-2" type="range" min="0" max="1" step="0.05" value="0.2"><span class="num" id="bw-val-2">20%</span></label>
+      </div>
+
+      <div id="blend-bars" style="display:flex;flex-direction:column;gap:10px;"></div>
+      <div class="eq-box" id="blend-eq"></div>
+    </div>
+  </section>
+
+  <!-- ==================== 2. 3 COMMITTEES: Q, K, V ==================== -->
+  <section id="qkv-committees">
+    <div class="step-head">
+      <span class="eyebrow"><b>Step 2</b> · Query, Key &amp; Value as Three Questionnaires</span>
+      <h2>Three expert committees build the blending matrix dynamically</h2>
+    </div>
+
+    <div class="big-idea">
+      <span class="bi-kicker">Why Every Hero Has 3 Interfaces</span>
+      <div class="bi-headline">Just as a dot product asks one question (e.g. <code>[0, 1, 0, 0, 0] · Spider-Man = 0.3</code> asks "how well can you fly?"), a linear layer asks a whole questionnaire.</div>
+      <p>Self-Attention hands every hero <b>three learned questionnaires</b> (committees of experts) so teammates can dynamically discover who needs whom:</p>
+    </div>
+
+    <div class="rules">
+      <div class="rule">
+        <h3>1. Query Committee (\(Q = X W_Q\))</h3>
+        <p><b>What do I want to GET from my teammates?</b><br>Spider-Man's query says: <i>"I need someone who can fly!"</i></p>
+      </div>
+      <div class="rule teal">
+        <h3>2. Key Committee (\(K = X W_K\))</h3>
+        <p><b>What do I want to GIVE to the team?</b><br>Superman's key advertises: <i>"I bring flight and aerial power!"</i></p>
+      </div>
+      <div class="rule purple">
+        <h3>3. Value Committee (\(V = X W_V\))</h3>
+        <p><b>What do I actually POSSESS / CONTRIBUTE?</b><br>The refined feature payload passed along once a teammate attends to me.</p>
+      </div>
+    </div>
+
+    <p>Now multiply every hero's <b>Query</b> against every teammate's <b>Key</b>: \(Q K^\top\). Entry \((i, j)\) is the dot product between <i>what hero \(i\) wants to get</i> and <i>what hero \(j\) wants to give</i> — literally <b>"where to find what you're looking for!"</b> Passing each row through <code>softmax</code> turns those match scores into a clean blending matrix whose rows sum to 100%:</p>
+    <div class="math">\[ \text{Attention}(Q, K, V) \;=\; \underbrace{\text{softmax}\!\left(\frac{Q\,K^\top}{\sqrt{d_k}}\right)}_{\text{dynamic blending matrix } A}\;V \]</div>
+
+    <div class="try-box">
+      <span class="try-title">Try this in Lab 2</span>
+      <ol>
+        <li>Click <b>Want Flight</b>, <b>Want Footwork</b>, and <b>Want Tactics</b> — watch Spider-Man's highlighted top row automatically shift its highest blending weight from <b>Superman</b> → <b>Ronaldo</b> → <b>Batman</b>!</li>
+        <li>Notice why it must be <code>Q @ K.T</code> (not <code>Q @ Q.T</code>): matching two people who both <i>lack</i> flight doesn't help — you match <b>what you need (Q)</b> against <b>what they offer (K)</b>!</li>
+      </ol>
+    </div>
+
+    <div class="lab" id="lab-qkv">
+      <div class="lab-head">
+        <span class="eyebrow">Interactive Lab 2 · Dynamic Q Kᵀ Blending Matrix</span>
+        <div class="pill-row">
+          <button type="button" class="pill-btn on" data-qkvpreset="flight">Want Flight</button>
+          <button type="button" class="pill-btn" data-qkvpreset="footwork">Want Footwork</button>
+          <button type="button" class="pill-btn" data-qkvpreset="tactics">Want Tactics</button>
+          <button type="button" class="pill-btn" data-qkvpreset="balanced">Balanced</button>
+        </div>
+      </div>
+
+      <div class="slider-list">
+        <label class="slider-row"><span>Q[Aerial power]</span><input id="spq-0" type="range" min="0" max="1" step="0.05" value="0.9"><span class="num" id="spq-val-0">0.90</span></label>
+        <label class="slider-row"><span>Q[Strike/Foot]</span><input id="spq-1" type="range" min="0" max="1" step="0.05" value="0.3"><span class="num" id="spq-val-1">0.30</span></label>
+        <label class="slider-row"><span>Q[Tactics]</span><input id="spq-2" type="range" min="0" max="1" step="0.05" value="0.4"><span class="num" id="spq-val-2">0.40</span></label>
+      </div>
+
+      <div class="lab-grid2">
+        <div class="heatmap-wrap">
+          <div class="heatmap-title"><span>1. Match Scores \(Q K^\top / \sqrt{d_k}\)</span><span>Q (rows) · K (cols)</span></div>
+          <div id="qkv-scores"></div>
+        </div>
+        <div class="heatmap-wrap">
+          <div class="heatmap-title"><span>2. Softmax Blending Matrix</span><span>Rows sum to 100%</span></div>
+          <div id="qkv-weights"></div>
+        </div>
+      </div>
+      <div class="eq-box" id="qkv-readout"></div>
+    </div>
+  </section>
+
+  <!-- ==================== 3. WHY DIVIDE BY SQRT(d_k)? ==================== -->
+  <section id="scaling">
+    <div class="step-head">
+      <span class="eyebrow"><b>Step 3</b> · The Crucial Scaling Factor</span>
+      <h2>Why divide \(Q K^\top\) by \(\sqrt{d_k}\) before Softmax?</h2>
+    </div>
+
+    <div class="big-idea warn">
+      <span class="bi-kicker">Preventing Softmax Collapse</span>
+      <div class="bi-headline">As each committee asks more questions (\(d_k\) grows), raw dot products get larger by \(\sqrt{d_k}\) — pushing Softmax into a rigid 99.9% one-hot spike where gradients vanish!</div>
+      <p>If each coordinate of \(q\) and \(k\) has variance \(1\), the sum of \(d_k\) products has variance \(d_k\) (standard deviation \(\sqrt{d_k}\)). Dividing by \(\sqrt{d_k}\) restores unit variance regardless of committee size.</p>
+    </div>
+
+    <div class="try-box">
+      <span class="try-title">Try this in Lab 3</span>
+      <ol>
+        <li>Switch from <b>Scaled (÷ √d_k)</b> to <b>Unscaled</b> and drag \(d_k\) up to <code>64</code> or <code>256</code> — watch Superman spike to <b>99.9%+</b> while everyone else drops to <code>0.0%</code> (near-zero entropy = dead gradients!).</li>
+        <li>Click back to <b>Scaled (÷ √d_k)</b> and notice the distribution stays completely stable whether \(d_k = 4\) or \(d_k = 512\).</li>
+      </ol>
+    </div>
+
+    <div class="lab" id="lab-scaling">
+      <div class="lab-head">
+        <span class="eyebrow">Interactive Lab 3 · Softmax Saturation vs. 1/√d_k Scaling</span>
+        <div class="pill-row">
+          <button type="button" class="pill-btn teal on" data-scalemode="scaled">Scaled (÷ √d_k)</button>
+          <button type="button" class="pill-btn rose" data-scalemode="unscaled">Unscaled (raw Q Kᵀ)</button>
+        </div>
+      </div>
+
+      <div class="slider-list">
+        <label class="slider-row"><span>Questions \(d_k\)</span><input id="dk-slider" type="range" min="4" max="512" step="4" value="64"><span class="num" id="dk-val">64</span></label>
+      </div>
+
+      <div class="lab-stats">
+        <div class="lab-stat"><div class="val accent" id="scale-maxp">55.0%</div><div class="lbl">Peak attention weight</div></div>
+        <div class="lab-stat"><div class="val" id="scale-ent">1.60 bits</div><div class="lbl">Attention entropy</div></div>
+        <div class="lab-stat"><div class="val" style="font-size:14px;padding-top:3px;" id="scale-state">Healthy &amp; smooth</div><div class="lbl">Gradient health</div></div>
+      </div>
+      <div id="scale-bars" style="display:flex;flex-direction:column;gap:9px;"></div>
+    </div>
+  </section>
+
+  <!-- ==================== 4. CAUSAL MASKING ==================== -->
+  <section id="causal-mask">
+    <div class="step-head">
+      <span class="eyebrow"><b>Step 4</b> · From Self-Attention to Causal Self-Attention</span>
+      <h2>Sequential team building: no peeking at future teammates</h2>
+    </div>
+
+    <div class="big-idea teal">
+      <span class="bi-kicker">Why GPT Masks the Upper Triangle</span>
+      <div class="bi-headline">Building a team (or generating a sentence) happens one member at a time — so hero \(t\) can only blend context from teammates \(1 \dots t\) already on the roster.</div>
+      <p>The newest member sees all earlier teammates, updates its contextual embedding, and uses that full context to predict who joins next!</p>
+    </div>
+
+    <div class="vs-grid">
+      <div class="vs-card good">
+        <h3>Right Way: Mask with <code>-inf</code> BEFORE Softmax</h3>
+        <p>Since \(e^{-\infty} = 0\), Softmax automatically puts <b>0%</b> weight on future teammates and cleanly re-normalizes the visible past teammates so every row still sums to <b>1.00</b>.</p>
+      </div>
+      <div class="vs-card limit">
+        <h3>Common Bug: Zeroing AFTER Softmax</h3>
+        <p>If you run Softmax first and zero out the upper triangle afterwards, rows no longer sum to 1 (Hero 1's weights drop to ~0.20!) — shrinking activations across positions.</p>
+      </div>
+    </div>
+
+    <div class="try-box">
+      <span class="try-title">Try this in Lab 4</span>
+      <ol>
+        <li>Click any hero row (e.g. <b>1. Spider</b> vs <b>4. Bat</b>) to see their allowed past context grow step by step.</li>
+        <li>Toggle to <b>Bug: Zero AFTER Softmax</b> and look at the red <b>Row Σ</b> column on the right!</li>
+      </ol>
+    </div>
+
+    <div class="lab" id="lab-causal">
+      <div class="lab-head">
+        <span class="eyebrow">Interactive Lab 4 · Causal Lower-Triangular Mask (torch.tril)</span>
+        <div class="pill-row">
+          <button type="button" class="pill-btn teal on" data-cmode="causal">Causal (-∞ before softmax)</button>
+          <button type="button" class="pill-btn" data-cmode="bidi">Bidirectional (no mask)</button>
+          <button type="button" class="pill-btn warn" data-cmode="bug_after">Bug: Zero AFTER softmax</button>
+        </div>
+      </div>
+
+      <div class="heatmap-wrap">
+        <div class="heatmap-title"><span>Click any hero row to inspect allowed context</span><span>Past ← Current | Future blocked</span></div>
+        <div id="causal-matrix"></div>
+      </div>
+      <div class="eq-box" id="causal-readout"></div>
+    </div>
+  </section>
+
+  <!-- ==================== 5. MULTI-HEAD COMMITTEES ==================== -->
+  <section id="multi-head">
+    <div class="step-head">
+      <span class="eyebrow"><b>Step 5</b> · Single-Head → Multi-Head Attention</span>
+      <h2>Multiple specialized committees working in parallel</h2>
+    </div>
+
+    <div class="big-idea purple">
+      <span class="bi-kicker">Why One Head Has to Compromise</span>
+      <div class="bi-headline">Instead of forcing one committee to judge everything at once, run \(h\) specialized committees in parallel — concatenate their outputs, and mix with \(W_O\).</div>
+      <p>Each head has its own \((W_Q^{(i)}, W_K^{(i)}, W_V^{(i)})\) so a hero (or word) can attend to <i>different teammates for different reasons simultaneously</i>.</p>
+    </div>
+
+    <div class="math">\[ \text{MultiHead}(X) \;=\; \text{Concat}\big(\text{head}_1,\, \text{head}_2,\, \dots,\, \text{head}_h\big)\,W_O \]</div>
+
+    <div class="try-box">
+      <span class="try-title">Try this in Lab 5</span>
+      <p style="margin:0;">Inspect row 4 across all three heatmaps side-by-side — then click <b>Sentence Tokens ("The hero saved Gotham")</b> to watch the exact same committees become a language model!</p>
+    </div>
+
+    <div class="lab" id="lab-mha">
+      <div class="lab-head">
+        <span class="eyebrow">Interactive Lab 5 · 3 Specialized Committees Side-by-Side</span>
+        <div class="pill-row">
+          <button type="button" class="pill-btn rose on" data-mhadom="heroes">Superhero Team</button>
+          <button type="button" class="pill-btn teal" data-mhadom="tokens">Sentence Tokens ("The hero saved Gotham")</button>
+        </div>
+      </div>
+
+      <div class="lab-grid3" id="mha-heads-grid"></div>
+      <div class="eq-box" id="mha-readout"></div>
+    </div>
+  </section>
+
+  <!-- ==================== 6. HEROES -> TOKENS & PORTFOLIO CONNECTIONS ==================== -->
+  <section id="teams-to-sentences">
+    <div class="step-head">
+      <span class="eyebrow"><b>Step 6</b> · The Big Reveal &amp; How It Connects</span>
+      <h2>Teams are sentences · Superheroes are tokens</h2>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Our Superhero Code</th><th>LLM / Transformer Tensor</th><th>Shape</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>n_teams</code></td><td><b>Batch size \(B\)</b> (sentences processed in parallel)</td><td><code>B</code></td></tr>
+          <tr><td><code>n_team_members</code></td><td><b>Sequence length \(T\)</b> (tokens in each sentence)</td><td><code>T</code></td></tr>
+          <tr><td><code>n_characteristics</code></td><td><b>Embedding width \(d_{\text{model}}\)</b></td><td><code>(B, T, d_model)</code></td></tr>
+          <tr><td><code>n_committees × n_questions</code></td><td><b>Heads \(h\) × head dim \(d_k\)</b> (\(h \cdot d_k = d_{\text{model}}\))</td><td><code>(B, h, T, d_k)</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="rules">
+      <div class="rule teal">
+        <h3>Connection to Graph Neural Nets</h3>
+        <p>Remember <a href="../nn-journalist/index.html#gat-attention">GAT in NN &amp; GNN</a>? <b>Self-Attention IS a Graph Attention Network</b> on a fully-connected (or causal) graph where every token attends to every earlier token via learned weights!</p>
+      </div>
+      <div class="rule warn">
+        <h3>Connection to CUDA &amp; FlashAttention</h3>
+        <p>Remember the SM whiteboard in <a href="../cuda-on-t4/index.html">CUDA on a Tesla T4</a>? That \(T \times T\) score matrix explodes in memory for long contexts — which is why <b>FlashAttention</b> tiles \(Q, K, V\) directly in shared memory!</p>
+      </div>
+    </div>
+
+    <div class="takeaway">
+      <span class="tk-lbl">Where Attention sits inside a full Transformer Block</span>
+      <p>This tutorial dissected the core <b>Multi-Head Causal Self-Attention</b> engine (tokens talking to each other). To turn it into a full GPT block, wrap it with three standard pieces: <b>(1) Positional Encoding / RoPE</b> (so order isn't lost), <b>(2) Residual connections + LayerNorm</b> (<code>x = x + Attn(LN(x))</code>), and <b>(3) a Feed-Forward MLP</b> (<code>x = x + FFN(LN(x))</code>) where each token thinks privately on what it just heard.</p>
+    </div>
+  </section>
+
+  <!-- ==================== 7. PYTORCH CODE WALKTHROUGH ==================== -->
+  <section id="pytorch-code">
+    <div class="step-head">
+      <span class="eyebrow"><b>Step 7</b> · Clean Standalone PyTorch</span>
+      <h2>Inside <code>superhero_attention.py</code> — hover any step to trace</h2>
+    </div>
+    <p>Below is the clean, bug-fixed PyTorch implementation from <a href="./src/superhero_attention.py">src/superhero_attention.py</a> — fixing the draft notebook's <code>Q @ Qᵀ</code> typo, adding \(1/\sqrt{d_k}\) scaling, applying the causal <code>-inf</code> mask before softmax, and adding the final \(W_O\) output projection.</p>
+
+    <div data-band-group="attn-code" style="display:flex;flex-direction:column;gap:14px;">
+      <div class="src">
+        <div class="src-head">
+          <span>src/superhero_attention.py · CausalSelfAttentionHead &amp; MultiHeadSelfAttention</span>
+          <a href="./src/superhero_attention.py">Open full file ↗</a>
+        </div>
+        <div class="src-body">
+          <div class="src-line band-0" data-band="0"><span class="ln">22</span><span class="tx">self.query = nn.Linear(d_model, d_head, bias=False)  <span class="cm"># what a hero wants to GET</span></span></div>
+          <div class="src-line band-0" data-band="0"><span class="ln">23</span><span class="tx">self.key   = nn.Linear(d_model, d_head, bias=False)  <span class="cm"># what a hero wants to GIVE</span></span></div>
+          <div class="src-line band-0" data-band="0"><span class="ln">24</span><span class="tx">self.value = nn.Linear(d_model, d_head, bias=False)  <span class="cm"># what a hero POSSESSES</span></span></div>
+          <div class="src-line"><span class="ln">26</span><span class="tx">def forward(self, teams, causal=True):</span></div>
+          <div class="src-line band-1" data-band="1"><span class="ln">30</span><span class="tx">    q, k, v = self.query(teams), self.key(teams), self.value(teams)</span></div>
+          <div class="src-line band-2" data-band="2"><span class="ln">35</span><span class="tx">    scores = (q @ k.transpose(-2, -1)) / math.sqrt(self.d_head)</span></div>
+          <div class="src-line band-3" data-band="3"><span class="ln">37</span><span class="tx">    if causal:</span></div>
+          <div class="src-line band-3" data-band="3"><span class="ln">38</span><span class="tx">        mask = torch.tril(torch.ones((T, T), device=teams.device, dtype=torch.bool))</span></div>
+          <div class="src-line band-3" data-band="3"><span class="ln">39</span><span class="tx">        scores = scores.masked_fill(~mask, float("-inf"))</span></div>
+          <div class="src-line band-4" data-band="4"><span class="ln">41</span><span class="tx">    weights = F.softmax(scores, dim=-1)              <span class="cm"># each row sums to 1.0</span></span></div>
+          <div class="src-line band-4" data-band="4"><span class="ln">42</span><span class="tx">    updated = weights @ v                            <span class="cm"># contextual embeddings</span></span></div>
+          <div class="src-line band-5" data-band="5"><span class="ln">63</span><span class="tx">concat = torch.cat(head_outputs, dim=-1)             <span class="cm"># stack all committees</span></span></div>
+          <div class="src-line band-5" data-band="5"><span class="ln">64</span><span class="tx">return self.out_proj(concat), head_weights           <span class="cm"># mix via W_O</span></span></div>
+        </div>
+      </div>
+
+      <ul class="map">
+        <li class="band-0" data-band="0"><span class="lref">L22–24</span><span><b>Three committees:</b> learnable linear questionnaires projecting every team member's traits into Query, Key, and Value spaces.</span></li>
+        <li class="band-1" data-band="1"><span class="lref">L30</span><span><b>Interview the whole batch:</b> produces <code>(B, T, d_head)</code> answers for every hero in every team simultaneously.</span></li>
+        <li class="band-2" data-band="2"><span class="lref">L35</span><span><b>Match Q against K + scale:</b> <code>q @ k.transpose(-2, -1)</code> computes the \(T \times T\) compatibility scores, divided by \(\sqrt{d_k}\) so Softmax stays smooth.</span></li>
+        <li class="band-3" data-band="3"><span class="lref">L37–39</span><span><b>Causal mask before Softmax:</b> fills future upper-triangle entries with <code>-inf</code> so hero \(t\) never peeks ahead at hero \(t+1\).</span></li>
+        <li class="band-4" data-band="4"><span class="lref">L41–42</span><span><b>Blend Values:</b> Softmax turns scores into row-wise probabilities, and <code>weights @ v</code> computes each hero's contextual embedding.</span></li>
+        <li class="band-5" data-band="5"><span class="lref">L63–64</span><span><b>Combine specialized committees:</b> concatenate all heads along the feature axis and project through <code>W_O</code> back to <code>d_model</code>.</span></li>
+      </ul>
+    </div>
+
+    <div class="note-fix">
+      <span class="eyebrow">Suggested Next Resources (from the original presentation)</span>
+      <p>Andrej Karpathy's <a href="https://www.youtube.com/watch?v=kCc8FmEb1nY" target="_blank" rel="noopener noreferrer">Let's build GPT from scratch ↗</a> &amp; <a href="https://www.youtube.com/watch?v=zduSFxRajkE" target="_blank" rel="noopener noreferrer">Tokenization ↗</a>, Sebastian Raschka's <i>Build a Large Language Model (From Scratch)</i>, and Jay Alammar &amp; Maarten Grootendorst's <i>Hands-On Large Language Models</i>.</p>
+    </div>
+  </section>
+
+  <nav class="pager" id="pager" aria-label="Previous and next page"></nav>
+</main>
+</div>
+
+<button class="to-top" type="button" aria-label="Back to top" onclick="window.scrollTo({top:0,behavior:'smooth'})">↑ Top</button>
+
+<script src="./labs.js"></script>
+</body>
+</html>

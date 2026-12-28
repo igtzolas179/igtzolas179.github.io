@@ -398,6 +398,7 @@ code {
 .card[data-accent="purple"] { --card-accent: var(--purple); --card-soft: var(--purple-soft); }
 .card[data-accent="blue"] { --card-accent: var(--accent); --card-soft: var(--accent-soft); }
 .card[data-accent="amber"] { --card-accent: var(--gold); --card-soft: rgba(201, 122, 22, 0.14); }
+.card[data-accent="rose"] { --card-accent: #f43f5e; --card-soft: rgba(244, 63, 94, 0.14); }
 
 /* Wide flagship card when odd count >= 5 creates 1 wide hero + balanced 2x2 grid */
 .card.hero-span {

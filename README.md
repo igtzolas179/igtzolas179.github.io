@@ -35,6 +35,10 @@ A zero-build, pure HTML/CSS/JS blog and interactive tutorial site — styled wit
     │   ├── index.html                      # Interactive Deep RL Fundamentals (DP → PPO & DQN → SAC)
     │   ├── dqn.py / double_dqn.py          # Standalone DQN / Double DQN examples
     │   └── minimalRL/                      # Sample PyTorch code adapted from seungeunrho/minimalRL (MIT)
+    ├── transformer-superheroes/
+    │   ├── index.html                      # Building Teams of Superheroes: Dissecting Self-Attention
+    │   ├── styles.css / labs.js            # 5 interactive labs (Q/K/V, 1/√d_k scaling, causal mask, MHA)
+    │   └── src/superhero_attention.py      # Standalone pure-PyTorch Causal Multi-Head Self-Attention
     └── tree-models-from-scratch/
         ├── index.html                      # Interactive Tree Models tutorial (11 pages + 9 live labs)
         ├── data.js / labs.js               # Precomputed Boston & Weather datasets + interactive lab logic
@@ -86,3 +90,4 @@ Hosted via GitHub Pages from `main` (`/ (root)`) at **[https://igtzolas179.githu
 - [Deep RL Fundamentals](https://igtzolas179.github.io/tutorials/rl-fundamentals/)
 - [CUDA on a Tesla T4](https://igtzolas179.github.io/tutorials/cuda-on-t4/)
 - [Neural Networks as a Journalist: From Dot Products to GNNs](https://igtzolas179.github.io/tutorials/nn-journalist/)
+- [Building Teams of Superheroes: Dissecting Transformer Self-Attention](https://igtzolas179.github.io/tutorials/transformer-superheroes/)
