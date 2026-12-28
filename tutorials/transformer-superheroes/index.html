@@ -54,7 +54,11 @@
   <header style="display:flex;flex-direction:column;gap:14px">
     <span class="eyebrow">Transformers · Dissecting Self-Attention</span>
     <h1>Building Teams of Superheroes: Self-Attention from First Principles</h1>
-    <p class="lede">Forget abstract Greek letters for a moment. Imagine assembling a team of superheroes — <b>Spider-Man</b>, <b>Superman</b>, <b>Ronaldo</b>, and <b>Batman</b>. Each hero starts as an isolated list of traits, then three expert committees ask what each hero wants to <b>get (Query)</b>, wants to <b>give (Key)</b>, and actually <b>possesses (Value)</b> — building the exact scaled, causal, multi-head self-attention inside every LLM.</p>
+    <p class="lede">Forget abstract Greek letters for a moment. Imagine drafting an absurdly eclectic squad — <b>Spider-Man</b>, <b>Superman</b>, <b>Cristiano Ronaldo</b>, <b>Catwoman</b>, <b>Batman</b>, <b>Cabamaru</b>, and <b>Sport Billie</b>. Each hero starts as an isolated list of traits, then expert committees grill them on what they want to <b>get (Query)</b>, want to <b>give (Key)</b>, and actually <b>possess (Value)</b> — building the exact scaled, causal, multi-head self-attention inside every LLM.</p>
+    <figure class="story-banner">
+      <img src="./img/banner00.png" alt="Building teams of superheroes presentation banner">
+      <figcaption>From the companion Jupyter notebook <a href="./BuildingTeamsOfSuperheroes.ipynb" download>BuildingTeamsOfSuperheroes.ipynb</a> (<a href="https://colab.research.google.com/github/igtzolas179/igtzolas179.github.io/blob/main/tutorials/transformer-superheroes/BuildingTeamsOfSuperheroes.ipynb" target="_blank" rel="noopener noreferrer">Open in Colab ↗</a>) &amp; <a href="https://medium.com/@ioannis.g.tzolas/transformer-intuitions-nlp-b387be0034a1" target="_blank" rel="noopener noreferrer">Transformer Intuitions (NLP) on Medium ↗</a>.</figcaption>
+    </figure>
   </header>
 
   <!-- ==================== AT A GLANCE ==================== -->
@@ -63,6 +67,21 @@
       <span class="bi-kicker">The Core Intuition in One Sentence</span>
       <div class="bi-headline">Self-Attention is a learned recipe for turning isolated embeddings into contextual embeddings — by matching what each member wants to get (Q) against what every teammate wants to give (K).</div>
       <p>Replace "superhero" with "token" and "team" with "sentence", and you have the heart of GPT, Llama, and every modern Transformer.</p>
+    </div>
+
+    <div class="story-aside">
+      <div class="story-aside-copy">
+        <span class="story-aside-tag">From the Original Notebook · Meet the Roster</span>
+        <p>Every great ML story starts by importing the usual suspects and defining the cast. Notice our vocabulary isn't just Marvel &amp; DC — we drafted <b>Cristiano Ronaldo</b> (for that <code>0.9</code> strong foot!), ninja legend <b>Cabamaru</b>, and 80s cartoon icon <b>Sport Billie</b>. In an LLM, this exact lookup table is your tokenizer's vocabulary.</p>
+      </div>
+      <div class="worked-code" style="margin:0;font-size:12px;">class SuperHero:
+    Superman    = 1
+    Spiderman   = 2
+    Ronaldo     = 3  # ⚽ cannon foot!
+    Catwoman    = 4
+    Batman      = 5
+    Cabamaru    = 6  # 🥷 legend
+    SportBillie = 7  # 80s icon</div>
     </div>
 
     <div class="table-wrap">
@@ -123,7 +142,19 @@
       <div class="profile-card"><div class="p-num">0.9</div><div class="p-lbl">4 · Caring</div></div>
     </div>
 
-    <p>Stacking Spider-Man, Superman, and Ronaldo as rows builds our <b>Team Matrix</b> \(X \in \mathbb{R}^{3 \times 5}\). On its own, Spider-Man's row ignores who else is on the team. To make his identity <b>contextual</b> — influenced by his teammates — we blend the rows of \(X\) by <b>left-multiplying</b> with a row of mixing weights:</p>
+    <div class="story-aside portrait">
+      <div class="story-aside-copy">
+        <span class="story-aside-tag">Original Story · Why Ronaldo Made the Team</span>
+        <p>Spider-Man is super flexible (<code>0.9</code>), not that able to fly (<code>0.3</code>), and humble (<code>0.1</code> show-off). Superman brings pure flight (<code>1.0</code>). And <b>Ronaldo</b> (<code>[0.8, 0.1, 0.9, 0.7, 0.4]</code>) cannot fly either, <i>but</i> he brings an unstoppable <code>0.9</code> strong foot and a healthy dose of show-off! Stack them as rows and you have a matrix — <i>"nothing more than a way to package information so we can combine it."</i></p>
+        <p style="font-size:13.5px;color:var(--muted);"><b>Attempt #1 (the terrible guess):</b> What if we just multiply by random weights <code>torch.randn((3, 3)) @ team_members</code>? Chaos! We need a principled way to figure out <i>how much</i> each teammate should influence the others.</p>
+      </div>
+      <figure class="comic-fig">
+        <img src="./img/ronaldo.jpeg" alt="Cristiano Ronaldo superhero roster member">
+        <figcaption>strong_foot = 0.9</figcaption>
+      </figure>
+    </div>
+
+    <p>Stacking Spider-Man, Superman, and Ronaldo as rows builds our <b>Team Matrix</b> \(X \in \mathbb{R}^{3 \times 5}\). Think of the parallel from <a href="https://medium.com/@ioannis.g.tzolas/transformer-intuitions-nlp-b387be0034a1" target="_blank" rel="noopener noreferrer"><i>Transformer Intuitions (NLP)</i> ↗</a>: <b>Words are People, and a Sentence is a Neighborhood.</b> Every person carries intrinsic personal characteristics, yet which traits <i>flourish</i> and which stay <i>hidden</i> depends on the surrounding environment. To turn an isolated row into a <b>contextual embedding</b>, we blend the rows of \(X\) by <b>left-multiplying</b> with mixing weights:</p>
     <div class="math">\[ \text{Spider-Man}_{\text{ctx}} \;=\; \begin{bmatrix} 0.5 & 0.3 & 0.2 \end{bmatrix} \begin{bmatrix} \text{— Spider-Man —} \\ \text{— Superman —} \\ \text{— Ronaldo —} \end{bmatrix} \;=\; 0.5\,\text{Spider-Man} + 0.3\,\text{Superman} + 0.2\,\text{Ronaldo} \]</div>
 
     <div class="try-box">
@@ -169,18 +200,33 @@
       <p>Self-Attention hands every hero <b>three learned questionnaires</b> (committees of experts) so teammates can dynamically discover who needs whom:</p>
     </div>
 
+    <div class="story-aside">
+      <div class="story-aside-copy">
+        <span class="story-aside-tag">Original Story · Spider-Man Meets the Expert Committees</span>
+        <p>How did the Transformer authors solve the blending-matrix puzzle? They hired <b>committees of scientists</b> to interview every hero with three questionnaires! In the notebook, we literally named the resulting tensors what they mean in plain English:</p>
+        <div class="worked-code" style="margin:0;font-size:11.8px;">what_team_members_look_for      = query_committee(team)
+what_team_members_want_to_give  = key_committee(team)
+what_team_members_are           = value_committee(team)
+where_to_find_what_you_want     = look_for @ want_to_give.T</div>
+      </div>
+      <figure class="comic-fig">
+        <img src="./img/spiderman-scientists.jpg" alt="Spider-Man being interviewed by a committee of scientists">
+        <figcaption>Spider-Man sitting in front of the Query &amp; Key committees: "Tell us what you want to GET, and what you can GIVE."</figcaption>
+      </figure>
+    </div>
+
     <div class="rules">
       <div class="rule">
         <h3>1. Query Committee (\(Q = X W_Q\))</h3>
-        <p><b>What do I want to GET from my teammates?</b><br>Spider-Man's query says: <i>"I need someone who can fly!"</i></p>
+        <p><b>Information a hero/person seeks.</b> Captures both <i>how open</i> you are to being influenced by others and <i>what gaps you want to fill</i> from the environment (<i>"I need this kind of information — who can fly?"</i>).</p>
       </div>
       <div class="rule teal">
         <h3>2. Key Committee (\(K = X W_K\))</h3>
-        <p><b>What do I want to GIVE to the team?</b><br>Superman's key advertises: <i>"I bring flight and aerial power!"</i></p>
+        <p><b>Information you can provide &amp; propagate.</b> The environment's <i>key extractor</i> identifies what makes each member capable of influencing others and playing a <i>key role</i> in the squad (<i>"I bring flight and aerial power!"</i>).</p>
       </div>
       <div class="rule purple">
         <h3>3. Value Committee (\(V = X W_V\))</h3>
-        <p><b>What do I actually POSSESS / CONTRIBUTE?</b><br>The refined feature payload passed along once a teammate attends to me.</p>
+        <p><b>Information you actually possess.</b> When a member enters the environment, the <i>value extractor</i> decomposes their intrinsic traits into the exact characteristics the environment cares about and passes them along once selected.</p>
       </div>
     </div>
 
@@ -279,7 +325,7 @@
     <div class="big-idea teal">
       <span class="bi-kicker">Why GPT Masks the Upper Triangle</span>
       <div class="bi-headline">Building a team (or generating a sentence) happens one member at a time — so hero \(t\) can only blend context from teammates \(1 \dots t\) already on the roster.</div>
-      <p>The newest member sees all earlier teammates, updates its contextual embedding, and uses that full context to predict who joins next!</p>
+      <p><b>From the original story:</b> First hero #1 is chosen. Drawing on every team they've ever played on, hero #1 picks hero #2. Then hero #2 sees hero #1, updates their own context, and picks hero #3 — and the newest member always holds the full context of the squad so far, with zero peeking into the future!</p>
     </div>
 
     <div class="vs-grid">
@@ -330,6 +376,17 @@
       <span class="bi-kicker">Why One Head Has to Compromise</span>
       <div class="bi-headline">Instead of forcing one committee to judge everything at once, run \(h\) specialized committees in parallel — concatenate their outputs, and mix with \(W_O\).</div>
       <p>Each head has its own \((W_Q^{(i)}, W_K^{(i)}, W_V^{(i)})\) so a hero (or word) can attend to <i>different teammates for different reasons simultaneously</i>.</p>
+    </div>
+
+    <div class="story-aside">
+      <div class="story-aside-copy">
+        <span class="story-aside-tag">Original Story · From Scientists to Chefs!</span>
+        <p>One committee of scientists can only judge one angle at a time. What if we also hire a committee of <b>tacticians</b>, a committee of <b>athletic scouts</b>, and — as in the original presentation — a committee of <b>chefs</b> interviewing Superman?! Each committee specializes in its own field, hands out its own Q/K/V questionnaires, and at the end we concatenate every committee's report and mix them together with \(W_O\).</p>
+      </div>
+      <figure class="comic-fig">
+        <img src="./img/superman-chefs.jpg" alt="Superman interviewed by a specialized committee of chefs">
+        <figcaption>Multi-Head Attention: multiple specialized committees — even chefs — evaluating Superman from completely different angles!</figcaption>
+      </figure>
     </div>
 
     <div class="math">\[ \text{MultiHead}(X) \;=\; \text{Concat}\big(\text{head}_1,\, \text{head}_2,\, \dots,\, \text{head}_h\big)\,W_O \]</div>
@@ -385,6 +442,12 @@
       </div>
     </div>
 
+    <div class="big-idea teal">
+      <span class="bi-kicker">From "Transformer Intuitions (NLP)" · Why Positional Encoding Matters</span>
+      <div class="bi-headline">Words are People, a Sentence is a Neighborhood — and you are far more easily influenced by someone nearby than by someone far away.</div>
+      <p>Pure Self-Attention only looks at who you are, not <i>where</i> you stand — so a neighbor next door and a stranger ten blocks away look equally close. <b>Positional Encoding</b> (sinusoidal, learned, or RoPE) injects each person's address into their embedding so distance and word order shape how influence flows across the sentence. <a href="https://medium.com/@ioannis.g.tzolas/transformer-intuitions-nlp-b387be0034a1" target="_blank" rel="noopener noreferrer">Read the companion Medium article ↗</a>.</p>
+    </div>
+
     <div class="takeaway">
       <span class="tk-lbl">Where Attention sits inside a full Transformer Block</span>
       <p>This tutorial dissected the core <b>Multi-Head Causal Self-Attention</b> engine (tokens talking to each other). To turn it into a full GPT block, wrap it with three standard pieces: <b>(1) Positional Encoding / RoPE</b> (so order isn't lost), <b>(2) Residual connections + LayerNorm</b> (<code>x = x + Attn(LN(x))</code>), and <b>(3) a Feed-Forward MLP</b> (<code>x = x + FFN(LN(x))</code>) where each token thinks privately on what it just heard.</p>
@@ -397,7 +460,7 @@
       <span class="eyebrow"><b>Step 7</b> · Clean Standalone PyTorch</span>
       <h2>Inside <code>superhero_attention.py</code> — hover any step to trace</h2>
     </div>
-    <p>Below is the clean, bug-fixed PyTorch implementation from <a href="./src/superhero_attention.py">src/superhero_attention.py</a> — fixing the draft notebook's <code>Q @ Qᵀ</code> typo, adding \(1/\sqrt{d_k}\) scaling, applying the causal <code>-inf</code> mask before softmax, and adding the final \(W_O\) output projection.</p>
+    <p>Below is the clean, bug-fixed PyTorch implementation from <a href="./src/superhero_attention.py">src/superhero_attention.py</a> — alongside the corrected interactive notebook <a href="./BuildingTeamsOfSuperheroes.ipynb" download>BuildingTeamsOfSuperheroes.ipynb</a> (<a href="https://colab.research.google.com/github/igtzolas179/igtzolas179.github.io/blob/main/tutorials/transformer-superheroes/BuildingTeamsOfSuperheroes.ipynb" target="_blank" rel="noopener noreferrer">Open in Colab ↗</a>) and the companion Medium article <a href="https://medium.com/@ioannis.g.tzolas/transformer-intuitions-nlp-b387be0034a1" target="_blank" rel="noopener noreferrer">Transformer Intuitions (NLP) ↗</a>. All draft-notebook bugs are fixed: <code>Q @ Kᵀ</code>, \(1/\sqrt{d_k}\) scaling, causal <code>-inf</code> mask before softmax, and the final \(W_O\) output projection.</p>
 
     <div data-band-group="attn-code" style="display:flex;flex-direction:column;gap:14px;">
       <div class="src">

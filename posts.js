@@ -92,7 +92,9 @@ window.POSTS = [
     summary: "Dissect Transformer Self-Attention from first principles using superhero teams (Spider-Man, Superman, Ronaldo, Batman). Blend isolated traits into contextual embeddings, explore Q/K/V as three expert committees, watch unscaled Softmax collapse without 1/√d_k, test causal -∞ masking, and compare 3 multi-head committees side-by-side — before revealing how every team is a sentence of tokens.",
     tags: ["Transformers", "Self-Attention", "LLMs", "PyTorch"],
     extras: [
-      { label: "PyTorch Attention (.py)", url: "./tutorials/transformer-superheroes/src/superhero_attention.py" }
+      { label: "Colab Notebook", url: "https://colab.research.google.com/github/igtzolas179/igtzolas179.github.io/blob/main/tutorials/transformer-superheroes/BuildingTeamsOfSuperheroes.ipynb", external: true },
+      { label: "Medium Article", url: "https://medium.com/@ioannis.g.tzolas/transformer-intuitions-nlp-b387be0034a1", external: true },
+      { label: "PyTorch (.py)", url: "./tutorials/transformer-superheroes/src/superhero_attention.py" }
     ]
   },
   {
