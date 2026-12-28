@@ -37,7 +37,7 @@ A zero-build, pure HTML/CSS/JS blog and interactive tutorial site — styled wit
     │   └── minimalRL/                      # Sample PyTorch code adapted from seungeunrho/minimalRL (MIT)
     ├── transformer-superheroes/
     │   ├── index.html                      # Building Teams of Superheroes: Dissecting Self-Attention
-    │   ├── BuildingTeamsOfSuperheroes.ipynb # Corrected companion notebook (with original superhero illustrations)
+    │   ├── BuildingTeamsOfSuperheroes.ipynb # Companion Jupyter notebook (with superhero illustrations)
     │   ├── styles.css / labs.js / img/     # 5 interactive labs (Q/K/V, 1/√d_k scaling, causal mask, MHA)
     │   └── src/superhero_attention.py      # Standalone pure-PyTorch Causal Multi-Head Self-Attention
     └── tree-models-from-scratch/

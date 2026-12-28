@@ -1,6 +1,6 @@
 """
 Single Neuron as a Journalist — Learning One Question via Gradient Descent.
-Adapted and modernized (visdom-free) from introduction_neural_nets.ipynb.
+Clean, standalone pure-PyTorch implementation.
 
 Run:
     python3 single_neuron.py

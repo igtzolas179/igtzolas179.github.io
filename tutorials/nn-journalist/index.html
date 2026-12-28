@@ -552,7 +552,7 @@ Left-multiplying row [1, 0, 1] · H  =  1·(Alice) + 0·(Mary) + 1·(Rahul)  =  
       <span class="try-title">3 experiments to try in Lab 5</span>
       <ol>
         <li>Press <b>▶ Play Training</b> right away — watch the <b>Right panel (2D embeddings)</b> pull the blue and teal factions apart and reach <b>94–100% accuracy</b> from just 2 labeled leaders!</li>
-        <li>Switch Output layer to <b>2021 ReLU-on-logits</b> and press <b>▶ Play</b> — see how putting ReLU before Cross-Entropy smashes every node into the top-right quadrant.</li>
+        <li>Switch Output layer to <b>ReLU-on-logits (pitfall)</b> and press <b>▶ Play</b> — see how putting ReLU before Cross-Entropy smashes every node into the top-right quadrant.</li>
         <li>Switch Norm to <b>A + I (unnormalized)</b> — see how hub-dominated gradients slow down and distort the separation.</li>
       </ol>
     </div>
@@ -571,7 +571,7 @@ Left-multiplying row [1, 0, 1] · H  =  1·(Alice) + 0·(Mary) + 1·(Rahul)  =  
       <div class="pill-row">
         <span style="font-family:var(--font-mono);font-size:11.5px;color:var(--muted);">Output layer:</span>
         <button type="button" class="pill-btn teal on" data-gcnrelu="no">Clean linear logits</button>
-        <button type="button" class="pill-btn" data-gcnrelu="yes">2021 ReLU-on-logits</button>
+        <button type="button" class="pill-btn" data-gcnrelu="yes">ReLU-on-logits (pitfall)</button>
         <span style="font-family:var(--font-mono);font-size:11.5px;color:var(--muted);margin-left:6px;">Norm:</span>
         <button type="button" class="pill-btn on" data-gcnnorm="sym_tilde">D̃⁻¹/² Ã D̃⁻¹/²</button>
         <button type="button" class="pill-btn" data-gcnnorm="sym_2021">D⁻¹/² Ã D⁻¹/²</button>
@@ -663,7 +663,7 @@ Left-multiplying row [1, 0, 1] · H  =  1·(Alice) + 0·(Mary) + 1·(Rahul)  =  
       <span class="eyebrow"><b>Step 2.5</b> · Standalone Pure PyTorch</span>
       <h2>Inside <code>journalist_gcn.py</code> — hover any step to trace the code</h2>
     </div>
-    <p>Everything in this tutorial runs with plain PyTorch — zero <code>visdom</code> server or <code>torch_geometric</code> installation needed. Download and run either standalone script directly: <a href="./src/single_neuron.py">single_neuron.py</a> or <a href="./src/journalist_gcn.py">journalist_gcn.py</a>.</p>
+    <p>Everything in this tutorial runs with plain PyTorch — zero extra graph libraries or external servers required. Download and run either standalone script directly: <a href="./src/single_neuron.py">single_neuron.py</a> or <a href="./src/journalist_gcn.py">journalist_gcn.py</a>.</p>
 
     <div data-band-group="gcn-code" style="display:flex;flex-direction:column;gap:14px;">
       <div class="src">

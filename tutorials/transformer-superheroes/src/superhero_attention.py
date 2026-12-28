@@ -1,6 +1,6 @@
 """
 Building Teams of Superheroes — Self-Attention, Causal Masking & Multi-Head Attention.
-Clean, standalone pure-PyTorch implementation (bugs from draft notebook fixed):
+Clean, standalone pure-PyTorch implementation:
   - Multiplies Q @ K^T (not Q @ Q^T)
   - Scales dot products by 1 / sqrt(d_k) before softmax
   - Applies causal lower-triangular -inf mask BEFORE softmax

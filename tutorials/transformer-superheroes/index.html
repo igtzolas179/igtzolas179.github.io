@@ -71,7 +71,7 @@
 
     <div class="story-aside">
       <div class="story-aside-copy">
-        <span class="story-aside-tag">From the Original Notebook · Meet the Roster</span>
+        <span class="story-aside-tag">Meet the Roster</span>
         <p>Every great ML story starts by importing the usual suspects and defining the cast. Notice our vocabulary isn't just Marvel &amp; DC — we drafted <b>Cristiano Ronaldo</b> (for that <code>0.9</code> strong foot!), ninja legend <b>Cabamaru</b>, and 80s cartoon icon <b>Sport Billie</b>. In an LLM, this exact lookup table is your tokenizer's vocabulary.</p>
       </div>
       <div class="worked-code" style="margin:0;font-size:12px;">class SuperHero:
@@ -144,7 +144,7 @@
 
     <div class="story-aside portrait">
       <div class="story-aside-copy">
-        <span class="story-aside-tag">Original Story · Why Ronaldo Made the Team</span>
+        <span class="story-aside-tag">Meet the Squad · Why Ronaldo Made the Team</span>
         <p>Spider-Man is super flexible (<code>0.9</code>), not that able to fly (<code>0.3</code>), and humble (<code>0.1</code> show-off). Superman brings pure flight (<code>1.0</code>). And <b>Ronaldo</b> (<code>[0.8, 0.1, 0.9, 0.7, 0.4]</code>) cannot fly either, <i>but</i> he brings an unstoppable <code>0.9</code> strong foot and a healthy dose of show-off! Stack them as rows and you have a matrix — <i>"nothing more than a way to package information so we can combine it."</i></p>
         <p style="font-size:13.5px;color:var(--muted);"><b>Attempt #1 (the terrible guess):</b> What if we just multiply by random weights <code>torch.randn((3, 3)) @ team_members</code>? Chaos! We need a principled way to figure out <i>how much</i> each teammate should influence the others.</p>
       </div>
@@ -202,7 +202,7 @@
 
     <div class="story-aside">
       <div class="story-aside-copy">
-        <span class="story-aside-tag">Original Story · Spider-Man Meets the Expert Committees</span>
+        <span class="story-aside-tag">In the Interview Room · Spider-Man Meets the Expert Committees</span>
         <p>How did the Transformer authors solve the blending-matrix puzzle? They hired <b>committees of scientists</b> to interview every hero with three questionnaires! In the notebook, we literally named the resulting tensors what they mean in plain English:</p>
         <div class="worked-code" style="margin:0;font-size:11.8px;">what_team_members_look_for      = query_committee(team)
 what_team_members_want_to_give  = key_committee(team)
@@ -325,7 +325,7 @@ where_to_find_what_you_want     = look_for @ want_to_give.T</div>
     <div class="big-idea teal">
       <span class="bi-kicker">Why GPT Masks the Upper Triangle</span>
       <div class="bi-headline">Building a team (or generating a sentence) happens one member at a time — so hero \(t\) can only blend context from teammates \(1 \dots t\) already on the roster.</div>
-      <p><b>From the original story:</b> First hero #1 is chosen. Drawing on every team they've ever played on, hero #1 picks hero #2. Then hero #2 sees hero #1, updates their own context, and picks hero #3 — and the newest member always holds the full context of the squad so far, with zero peeking into the future!</p>
+      <p><b>How a squad is drafted:</b> First hero #1 is chosen. Drawing on every team they've ever played on, hero #1 picks hero #2. Then hero #2 sees hero #1, updates their own context, and picks hero #3 — and the newest member always holds the full context of the squad so far, with zero peeking into the future!</p>
     </div>
 
     <div class="vs-grid">
@@ -380,8 +380,8 @@ where_to_find_what_you_want     = look_for @ want_to_give.T</div>
 
     <div class="story-aside">
       <div class="story-aside-copy">
-        <span class="story-aside-tag">Original Story · From Scientists to Chefs!</span>
-        <p>One committee of scientists can only judge one angle at a time. What if we also hire a committee of <b>tacticians</b>, a committee of <b>athletic scouts</b>, and — as in the original presentation — a committee of <b>chefs</b> interviewing Superman?! Each committee specializes in its own field, hands out its own Q/K/V questionnaires, and at the end we concatenate every committee's report and mix them together with \(W_O\).</p>
+        <span class="story-aside-tag">Specialized Committees · From Scientists to Chefs!</span>
+        <p>One committee of scientists can only judge one angle at a time. What if we also hire a committee of <b>tacticians</b>, a committee of <b>athletic scouts</b>, and even a committee of <b>chefs</b> interviewing Superman?! Each committee specializes in its own field, hands out its own Q/K/V questionnaires, and at the end we concatenate every committee's report and mix them together with \(W_O\).</p>
       </div>
       <figure class="comic-fig">
         <img src="./img/superman-chefs.jpg" alt="Superman interviewed by a specialized committee of chefs">
@@ -460,7 +460,7 @@ where_to_find_what_you_want     = look_for @ want_to_give.T</div>
       <span class="eyebrow"><b>Step 7</b> · Clean Standalone PyTorch</span>
       <h2>Inside <code>superhero_attention.py</code> — hover any step to trace</h2>
     </div>
-    <p>Below is the clean, bug-fixed PyTorch implementation from <a href="./src/superhero_attention.py">src/superhero_attention.py</a> — alongside the corrected interactive notebook <a href="./BuildingTeamsOfSuperheroes.ipynb" download>BuildingTeamsOfSuperheroes.ipynb</a> (<a href="https://colab.research.google.com/github/igtzolas179/igtzolas179.github.io/blob/main/tutorials/transformer-superheroes/BuildingTeamsOfSuperheroes.ipynb" target="_blank" rel="noopener noreferrer">Open in Colab ↗</a>) and the companion Medium article <a href="https://medium.com/@ioannis.g.tzolas/transformer-intuitions-nlp-b387be0034a1" target="_blank" rel="noopener noreferrer">Transformer Intuitions (NLP) ↗</a>. All draft-notebook bugs are fixed: <code>Q @ Kᵀ</code>, \(1/\sqrt{d_k}\) scaling, causal <code>-inf</code> mask before softmax, and the final \(W_O\) output projection.</p>
+    <p>Below is the standalone PyTorch implementation from <a href="./src/superhero_attention.py">src/superhero_attention.py</a> — alongside the interactive companion notebook <a href="./BuildingTeamsOfSuperheroes.ipynb" download>BuildingTeamsOfSuperheroes.ipynb</a> (<a href="https://colab.research.google.com/github/igtzolas179/igtzolas179.github.io/blob/main/tutorials/transformer-superheroes/BuildingTeamsOfSuperheroes.ipynb" target="_blank" rel="noopener noreferrer">Open in Colab ↗</a>) and the companion Medium article <a href="https://medium.com/@ioannis.g.tzolas/transformer-intuitions-nlp-b387be0034a1" target="_blank" rel="noopener noreferrer">Transformer Intuitions (NLP) ↗</a>. Every core ingredient is wired cleanly together: <code>Q @ Kᵀ</code>, \(1/\sqrt{d_k}\) scaling, causal <code>-inf</code> masking before softmax, and the final \(W_O\) output projection.</p>
 
     <div data-band-group="attn-code" style="display:flex;flex-direction:column;gap:14px;">
       <div class="src">
@@ -496,7 +496,7 @@ where_to_find_what_you_want     = look_for @ want_to_give.T</div>
     </div>
 
     <div class="note-fix">
-      <span class="eyebrow">Suggested Next Resources (from the original presentation)</span>
+      <span class="eyebrow">Suggested Next Resources</span>
       <p>Andrej Karpathy's <a href="https://www.youtube.com/watch?v=kCc8FmEb1nY" target="_blank" rel="noopener noreferrer">Let's build GPT from scratch ↗</a> &amp; <a href="https://www.youtube.com/watch?v=zduSFxRajkE" target="_blank" rel="noopener noreferrer">Tokenization ↗</a>, Sebastian Raschka's <i>Build a Large Language Model (From Scratch)</i>, and Jay Alammar &amp; Maarten Grootendorst's <i>Hands-On Large Language Models</i>.</p>
     </div>
   </section>

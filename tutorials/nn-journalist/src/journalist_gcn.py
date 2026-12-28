@@ -1,7 +1,6 @@
 """
 JournalistNetwork — 2-Layer Graph Convolutional Network on Zachary's Karate Club.
-Standalone pure-PyTorch implementation (zero torch_geometric / visdom required).
-Adapted and modernized from graph_convolutional_network.ipynb:
+Standalone pure-PyTorch implementation (no external graph libraries required):
   - Uses D_tilde^(-1/2) @ (A + I) @ D_tilde^(-1/2) (degree of A_tilde, not A)
   - Removes final-layer ReLU before CrossEntropyLoss so logits span all 4 quadrants
   - Semi-supervised: labels ONLY 2 of 34 members (node 0 = Mr. Hi, node 33 = Officer John A.)
