@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Steering Diffusion for 1% of the Cost — Trails to Places, Part 2</title>
+  <link rel="stylesheet" href="../diffusion-trails-to-places/vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="./styles.css" />
+  <script defer src="../diffusion-trails-to-places/vendor/katex/katex.min.js"></script>
+  <script defer src="../diffusion-trails-to-places/vendor/katex/auto-render.min.js"></script>
+  <script defer src="./nudge_engine.js"></script>
+  <script defer src="./app.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="brand-row">
+      <a class="nav-pill" href="../../index.html">← Home</a>
+      <a class="nav-pill" href="../diffusion-trails-to-places/index.html">← Part 1: Trails to Places</a>
+      <a class="brand" href="#top"><span class="brand-dot">●</span>Trails to Places · Part 2</a>
+    </div>
+    <nav class="site-nav" aria-label="Sections">
+      <a href="#question">01 Problem</a>
+      <a href="#wind">02 Wind vs Nudge</a>
+      <a href="#residual">03 Residual Math</a>
+      <a href="#teleport">04 Big Jump</a>
+      <a href="#rigidity">05 Rigidity</a>
+      <a href="#limits">06 Limits &amp; Code</a>
+      <button id="theme-toggle" class="theme-btn" type="button">☀ Light</button>
+    </nav>
+  </header>
+
+  <main id="top" class="page">
+    <section class="hero">
+      <span class="kicker">Trails to Places · Part 2 · Interactive Visual Essay</span>
+      <h1>Steering Diffusion for 1% of the Cost</h1>
+      <p class="lead">
+        In <a href="../diffusion-trails-to-places/index.html">Part 1</a>, we trained a Flow Matching model that blooms out of Null Island $(0, 0)$ into 12,948 real cities across nine countries. Now suppose that model is <strong>already trained and frozen</strong>. Can a tiny <strong>2,386-parameter</strong> network (<code>4.7 KB</code> in Float16) steer it to any country with 100% accuracy — and what happens if you only call it <em>once</em>?
+      </p>
+      <div class="stat-strip">
+        <div class="stat-card">
+          <div class="num">1.0%</div>
+          <div class="lbl">NudgeNet size (<code>2,386</code> vs <code>247,810</code> frozen base params)</div>
+        </div>
+        <div class="stat-card">
+          <div class="num">100.0%</div>
+          <div class="lbl">9-country hit rate at <code>1.01×</code> cost (vs <code>2.00×</code> for CFG)</div>
+        </div>
+        <div class="stat-card">
+          <div class="num gold">~65×</div>
+          <div class="lbl">Nudge shrinks automatically once you enter Japan (<code>5.20 → 0.08</code>)</div>
+        </div>
+        <div class="stat-card">
+          <div class="num purple">13 / 1</div>
+          <div class="lbl">Calls for <code>99.8%</code> hit rate via 1 big jump + pure uncond finish</div>
+        </div>
+      </div>
+    </section>
+
+    <div id="engine-status" class="loading-banner">
+      <span>Loading 4 Float16 PyTorch models into your browser…</span>
+    </div>
+
+    <!-- CHAPTER 01 -->
+    <section id="question" class="chapter">
+      <div class="ch-kicker">01 · The Problem With Standard Guidance</div>
+      <h2>Why pay 2× compute every step just to steer?</h2>
+      <p>
+        Standard <strong>Classifier-Free Guidance (CFG)</strong> works by running a large conditional network <em>twice</em> at every single step — once with your class label $c$ (say, Japan) and once unconditionally ($\varnothing$) — and pushing along their difference:
+      </p>
+      <div class="math-card">
+        $$v_{\text{CFG}}(x_t, t, c) \;=\; v_\theta(x_t, t, \varnothing) \;+\; w \cdot \underbrace{\bigl(v_\theta(x_t, t, c) - v_\theta(x_t, t, \varnothing)\bigr)}_{\text{the nudge } \Delta(x_t, t, c)}$$
+        <div class="math-cap">
+          Every sampling step evaluates the full backbone twice (<code>2.00×</code> compute) — and you have to retrain the backbone itself whenever you want new labels.
+        </div>
+      </div>
+      <p>
+        Think back to our three connected pictures from <a href="../diffusion-trails-to-places/index.html">Part 1</a>:
+      </p>
+      <div class="callout">
+        <strong>Keeping the metaphors straight (Part 1 → Part 2):</strong>
+        <ul style="margin: 8px 0 0;">
+          <li><strong>Κοντορεβιθούλης (forest navigation):</strong> Dropping rice across thousands of trips taught him a local compass at every noisy spot — he can now walk out of the forest to <em>some</em> village, but you haven't told him <em>which</em> village.</li>
+          <li><strong>3D Earth Core → Concentric Shells → Coastal Cities:</strong> In Part 1, noisy samples live on concentric shells expanding from the Earth's core ($t = 0$) through the mantle out to coastal cities on the crust ($t = 1$).</li>
+          <li><strong>2D Null Island $(0, 0)$ Map (our live labs below):</strong> The exact same geometry flattened onto a 2D world map — <strong>Null Island $(0, 0)$ is the core ($t = 0$)</strong>, expanding rings around it are the <strong>concentric shells ($t$)</strong>, and the <strong>12,948 cities across 9 countries</strong> are the coastal crust ($t = 1$).</li>
+        </ul>
+      </div>
+      <p>
+        Our frozen unconditional FlowNet (<code>247,810</code> parameters) already carries the complete forest map — it knows every coastline and city cluster across all nine countries, it just lands in any one country only ~10% of the time.
+      </p>
+      <p>
+        So here is the geometric question: <strong>what if we freeze Κοντορεβιθούλης's world map forever, and train a tiny pocket compass $\Delta_\phi$ that only learns how to nudge him toward the one country you choose?</strong>
+      </p>
+    </section>
+
+    <!-- CHAPTER 02 -->
+    <section id="wind" class="chapter">
+      <div class="ch-kicker">02 · First Intuition — And Why Position Matters</div>
+      <h2>A uniform wind `(t, c)` vs. a position-aware nudge `(x_t, t, c)`</h2>
+      <p>
+        Picture our <strong>concentric Earth shells</strong> from Part 1. The simplest guess is a tiny network that only sees which shell you're on ($t$) and which country you want ($c$) — <em>not</em> where you are on that shell ($x_t$). Geometrically, that applies one <strong>uniform wind</strong> across the entire shell of radius $t$:
+      </p>
+      <ul>
+        <li><strong>Deep near the core / Null Island ($t \approx 0$):</strong> Every traveler is huddled inside the same tiny center ball, so one constant heading ("push toward Athens" or "push toward Tokyo") points roughly the right way for everyone.</li>
+        <li><strong>Out on an outer shell near the crust ($t \to 1$):</strong> A uniform wind breaks down. A traveler slightly <em>north</em> of Greece needs a nudge south, while a traveler slightly <em>south</em> of Greece needs a nudge north. Without seeing $x_t$, a constant wind shoves both in the exact same direction — blowing points straight past the coastline into empty sea or another continent.</li>
+      </ul>
+      <p>
+        Handing that tiny network the current position $x_t$ fixes the problem immediately — even when the network has only <strong>2,386 parameters</strong> (1.0% of the frozen base, <code>4.7 KB</code> in Float16!). Test both live below on real trained models running in your browser:
+      </p>
+
+      <div class="lab">
+        <div class="lab-head">
+          <div class="lab-title">Interactive Lab 1 — Uniform Wind vs. 1% Position-Aware NudgeNet</div>
+          <span class="lab-badge">Live Float16 PyTorch Inference</span>
+        </div>
+        <div class="controls">
+          <label class="ctrl">Target country: <select id="lab1-country"></select></label>
+          <label class="ctrl">Guidance $w$: <input id="lab1-w" type="range" min="0" max="3" step="0.1" value="2.0" /><span id="lab1-w-val" class="val">2.0</span></label>
+          <button id="lab1-reseed" class="btn sec" type="button">New noise ↻</button>
+        </div>
+        <div class="dual-grid">
+          <div class="pane">
+            <div class="pane-bar">
+              <span class="pane-name">Base + NudgeNet(t, c) only (2.7%)</span>
+              <span id="lab1-stat-tc" class="pane-stat">…</span>
+            </div>
+            <canvas id="lab1-canvas-tc" width="460" height="240"></canvas>
+          </div>
+          <div class="pane">
+            <div class="pane-bar">
+              <span class="pane-name">Base + NudgeNet(x_t, t, c) (1.0%)</span>
+              <span id="lab1-stat-xtc" class="pane-stat">…</span>
+            </div>
+            <canvas id="lab1-canvas-xtc" width="460" height="240"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <p>
+        Across all 9 countries (1,152 samples, 32-step Midpoint), <code>NudgeNet(t, c)</code> tops out at <strong>53.0%</strong> hit rate (<code>2,681 km</code> median error), whereas our 1%-size <code>NudgeNet(x_t, t, c)</code> hits <strong>100.0%</strong> across every single country at <code>w = 2.0</code> (<code>17.7 km</code> median error) — using <strong>1.01×</strong> compute instead of CFG's <strong>2.00×</strong>.
+      </p>
+    </section>
+
+    <!-- CHAPTER 03 -->
+    <section id="residual" class="chapter">
+      <div class="ch-kicker">03 · One-Line Residual Training &amp; The Automatic Shutoff</div>
+      <h2>How to learn the exact CFG nudge without retraining the base model</h2>
+      <p>
+        Take a labeled city $(x_1, c)$, draw noise $x_0 \sim \mathcal{N}(0, I)$, interpolate $x_t = (1-t)x_0 + t x_1$, and ask the <strong>frozen</strong> unconditional base model what velocity it already predicts: $v_{\text{base}}(x_t, t)$. Then train the tiny network $\Delta_\phi(x_t, t, c)$ with plain MSE on the <strong>leftover residual</strong>:
+      </p>
+      <div class="math-card">
+        $$\mathcal{L}(\phi) \;=\; \mathbb{E}_{t,\, x_0,\, (x_1, c)} \Bigl[\,\bigl\|\,\Delta_\phi(x_t, t, c) \;-\; \bigl((x_1 - x_0) - v_{\text{base}}(x_t, t)\bigr)\,\bigr\|^2\,\Bigr]$$
+        <div class="math-cap">
+          Because MSE converges to the conditional expectation given $(x_t, t, c)$, the exact minimizer is provably
+          $\Delta^*(x_t, t, c) = \mathbb{E}[x_1 - x_0 \mid x_t, c] - v_{\text{base}}(x_t, t) = v^*(x_t, t \mid c) - v_{\text{base}}(x_t, t)$ — literally the exact CFG vector (and in SDE language, Doob's $h$-transform drift, as used in <em>DEFT</em>).
+        </div>
+      </div>
+
+      <h3>Why a 1% network is enough: core tug-of-war vs. coastal home turf</h3>
+      <p>
+        Think again of rising from the <strong>Earth's core through the mantle to the coastal crust</strong>:
+      </p>
+      <ul>
+        <li><strong>Inside the core &amp; inner mantle (small $t$):</strong> All nine countries pull against each other in a massive tug-of-war. Here the nudge $\Delta_\phi$ has to work hard to override the other eight countries and aim you toward the Japan (or Greece) corridor — a coarse, low-frequency decision that needs very few parameters.</li>
+        <li><strong>Approaching the crust (large $t$):</strong> Once a trajectory enters Japan's local neighborhood, $p(c = \text{JP} \mid x_t) \approx 1$. Now Κοντορεβιθούλης's <em>frozen unconditional map</em> already knows every bay and coastline in Japan! Because $v^*(x_t, t \mid \text{JP}) \approx v_{\text{base}}(x_t, t)$, the ideal nudge <strong>$\Delta^*(x_t, t, \text{JP}) \to 0$ automatically</strong> — handing fine coastal detail back to the big frozen model for free.</li>
+      </ul>
+      <p>
+        Drag the time slider below from $t = 0.03$ to $t = 0.94$ and toggle between our <strong>1% NudgeNet</strong> and <strong>True 2× CFG</strong>. Watch the arrows shrink by ~65× as the frozen base model takes over:
+      </p>
+
+      <div class="lab">
+        <div class="lab-head">
+          <div class="lab-title">Interactive Lab 2 — Live Nudge Vector Field &amp; Automatic Shutoff Curve</div>
+          <span class="lab-badge">Cosine alignment +1.000 at t=0.03</span>
+        </div>
+        <div class="controls">
+          <label class="ctrl">Country: <select id="lab2-country"></select></label>
+          <label class="ctrl">Time $t$: <input id="lab2-t" type="range" min="0.03" max="0.94" step="0.01" value="0.12" /><span id="lab2-t-val" class="val">0.12</span></label>
+          <button id="lab2-mode-nudge" class="btn sec active" type="button">1% NudgeNet Δ_φ</button>
+          <button id="lab2-mode-cfg" class="btn sec" type="button">True 2× CFG (v_cond − v_free)</button>
+        </div>
+        <div class="dual-grid">
+          <div class="pane">
+            <div class="pane-bar">
+              <span class="pane-name">Spatial Nudge Field</span>
+              <span id="lab2-stat-field" class="pane-stat">…</span>
+            </div>
+            <canvas id="lab2-canvas-field" width="460" height="260"></canvas>
+          </div>
+          <div class="pane">
+            <div class="pane-bar">
+              <span class="pane-name">Magnitude Along Guided Paths</span>
+              <span id="lab2-stat-chart" class="pane-stat">…</span>
+            </div>
+            <canvas id="lab2-canvas-chart" width="460" height="260"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CHAPTER 04 -->
+    <section id="teleport" class="chapter">
+      <div class="ch-kicker">04 · The Teleport Experiment</div>
+      <h2>What if you only nudge <em>once</em> and jump $N$ steps ahead?</h2>
+      <p>
+        Remember the <strong>three phases of Flow Matching inside the Earth</strong> from Part 1: a brief <em>core turn</em>, a long <em>nearly straight mantle beam</em>, and a final <em>coastal landfall</em>. And look at the decay curve above: almost all of the guidance happens in the core/mantle, while coastal landfall is pure unconditional base model.
+      </p>
+      <p>
+        That invites a bold shortcut: <strong>what if we fire one single jump straight across the mantle — from the core ($t = 0$) directly onto outer shell $t = H$ using $v_{\text{base}} + w \cdot \Delta_\phi$ — and then turn guidance completely OFF ($w = 0$) so the frozen base model handles the final coastal landfall?</strong>
+      </p>
+      <p>
+        One line of Flow Matching algebra shows the exact shell landing point:
+      </p>
+      <div class="math-card">
+        $$x_H \;=\; x_0 + H\cdot\bigl(v_{\text{base}}(x_0, 0) + w\,\Delta(x_0, 0, c)\bigr) \;=\; (1 - H)\,x_0 \;+\; H\,\Bigl[\,\mu_{\text{world}} + w\,(\mu_c - \mu_{\text{world}})\,\Bigr]$$
+        <div class="math-cap">
+          Look at what each knob does to the shell jump: when <strong>$w = 1$</strong>, the bracket collapses to <em>exactly</em> $\mu_c$ (your target country's center), dropping you cleanly onto shell $t = H$ with the right noise scale $(1-H)$. Crank <strong>$w &gt; 1$</strong> on a big jump, and you shoot <em>past</em> the country's crust out into empty ocean! Kick hard at tiny $H = 0.10$, and you're still telling the base model you are deep inside the core — so the other continents immediately yank half the points back!
+        </div>
+      </div>
+
+      <div class="lab">
+        <div class="lab-head">
+          <div class="lab-title">Interactive Lab 3 — The Big-Jump Teleport Sandbox (1 Nudge Call Total!)</div>
+          <span class="lab-badge">13 Base / 1 Nudge vs 128 CFG calls</span>
+        </div>
+        <div class="preset-row">
+          <button class="preset-btn active" data-lab3-preset="sweet" type="button">Sweet Spot (H=0.65, w=1.0)</button>
+          <button class="preset-btn" data-lab3-preset="fast" type="button">10× Speedup (H=0.80, w=1.0)</button>
+          <button class="preset-btn" data-lab3-preset="overshoot" type="button">Overshoot Trap (H=0.50, w=2.5)</button>
+          <button class="preset-btn" data-lab3-preset="shell" type="button">Wrong-Shell Trap (H=0.10, w=6.0)</button>
+          <button class="preset-btn" data-lab3-preset="early" type="button">Too Early (H=0.30, w=1.0)</button>
+        </div>
+        <div class="controls">
+          <label class="ctrl">Country: <select id="lab3-country"></select></label>
+          <label class="ctrl">Jump to $H$: <input id="lab3-h" type="range" min="0" max="0.85" step="0.05" value="0.65" /><span id="lab3-h-val" class="val">0.65</span></label>
+          <label class="ctrl">Jump $w$: <input id="lab3-w" type="range" min="0.5" max="6.0" step="0.1" value="1.0" /><span id="lab3-w-val" class="val">1.0</span></label>
+          <label class="ctrl">Uncond steps: <input id="lab3-steps" type="range" min="4" max="28" step="1" value="11" /><span id="lab3-steps-val" class="val">11</span></label>
+          <button id="lab3-reseed" class="btn sec" type="button">New noise ↻</button>
+        </div>
+        <div class="pane">
+          <canvas id="lab3-canvas" width="920" height="370"></canvas>
+        </div>
+        <div class="metrics-bar">
+          <div class="m-box"><div id="lab3-m-hit" class="m-val">…</div><div class="m-lbl">Target Country Hit Rate</div></div>
+          <div class="m-box"><div id="lab3-m-km" class="m-val">…</div><div class="m-lbl">Median Distance to Target</div></div>
+          <div class="m-box"><div id="lab3-m-spread" class="m-val">…</div><div class="m-lbl">Spread vs True Country (1.0× ideal)</div></div>
+          <div class="m-box"><div id="lab3-m-calls" class="m-val">…</div><div class="m-lbl">Model Evals (vs 128 for 32-st CFG)</div></div>
+        </div>
+        <div id="lab3-note" class="callout" style="margin-bottom: 0;"></div>
+      </div>
+
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Method (9-Country Verified Benchmark, 1,152 Samples)</th>
+            <th class="num">Extra Params</th>
+            <th class="num">Calls (Base / Nudge)</th>
+            <th class="num">Hit Rate</th>
+            <th class="num">Median Error</th>
+            <th class="num">Spread</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Frozen Unconditional Base (no guidance)</td><td class="num">0</td><td class="num">64 / 0</td><td class="num">10.2%</td><td class="num">8,788 km</td><td class="num">20.64×</td></tr>
+          <tr><td>Full CFG FlowNet (<code>w = 2.0</code>, 2× big backbone)</td><td class="num">full retrain</td><td class="num">128 / 0</td><td class="num">100.0%</td><td class="num">14.2 km</td><td class="num">0.58×</td></tr>
+          <tr><td>Base + <code>NudgeNet(t, c)</code> uniform wind (<code>w = 2.0</code>)</td><td class="num">2.7%</td><td class="num">64 / 64</td><td class="num">53.0%</td><td class="num">2,681 km</td><td class="num">16.78×</td></tr>
+          <tr class="hi"><td>Base + <code>NudgeNet(x_t, t, c)</code> every step (<code>w = 2.0</code>)</td><td class="num">1.0%</td><td class="num">64 / 64</td><td class="num">100.0%</td><td class="num">17.7 km</td><td class="num">0.52×</td></tr>
+          <tr class="hi"><td>1 Big Jump <code>t=0 → 0.65</code> (<code>w = 1.0</code>) → 11 uncond steps</td><td class="num">1.0%</td><td class="num">23 / 1</td><td class="num">97.9%</td><td class="num">12.7 km</td><td class="num">1.07×</td></tr>
+          <tr class="hi"><td>1 Big Jump <code>t=0 → 0.80</code> (<code>w = 1.0</code>) → 6 uncond steps</td><td class="num">1.0%</td><td class="num">13 / 1</td><td class="num">99.8%</td><td class="num">12.2 km</td><td class="num">0.60×</td></tr>
+          <tr><td>Overshoot Trap: Jump <code>t=0 → 0.50</code> (<code>w = 2.0</code>)</td><td class="num">1.0%</td><td class="num">33 / 1</td><td class="num">51.7%</td><td class="num">2,208 km</td><td class="num">1.94×</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- CHAPTER 05 -->
+    <section id="rigidity" class="chapter">
+      <div class="ch-kicker">05 · Why Conditional Fields Feel "Rigid" to Noise</div>
+      <h2>One gravity well vs. nine competing watersheds</h2>
+      <p>
+        Why did jumping straight across 80% of the trajectory work so effortlessly once we conditioned on a single country, when an unconditional model would have gone haywire?
+      </p>
+      <p>
+        Think back to Part 1's <strong>negative electric charge / gravity sink</strong> analogy for score fields. In the unconditional world field, the map holds <strong>nine competing sinks</strong> separated by razor-sharp watershed ridges. Drop a cluster of travelers near a ridge (like the Central Europe ridge or Null Island hub), add a tiny pinch of noise, and the sinks rip them apart into 3–5 different countries. Once you condition on a single country, <strong>the other eight sinks switch off</strong> — leaving one deep, smooth gravity well that absorbs noise bumps cleanly.
+      </p>
+      <div class="math-card">
+        $$\nabla_{x_t}\,\mathbb{E}[x_1 \mid x_t] \;=\; \frac{t}{(1 - t)^2}\,\operatorname{Cov}(x_1 \mid x_t)$$
+        $$\underbrace{\operatorname{Cov}(x_1 \mid x_t)}_{\text{unconditional}} \;=\; \underbrace{\mathbb{E}\bigl[\operatorname{Cov}(x_1 \mid x_t, c)\bigr]}_{\text{within-country}} \;+\; \underbrace{\operatorname{Cov}\bigl(\mathbb{E}[x_1 \mid x_t, c]\bigr)}_{\text{between-country (deleted by conditioning!)}}$$
+        <div class="math-cap">
+          By the Law of Total Variance, conditioning strictly deletes the huge between-country covariance term — provably lowering the curvature/sensitivity of the vector field to noise bumps.
+        </div>
+      </div>
+
+      <div class="lab">
+        <div class="lab-head">
+          <div class="lab-title">Interactive Lab 4 — Watershed Flip vs. Rigid Conditional Basin</div>
+          <span class="lab-badge">Click anywhere on either map to drop a noisy cluster</span>
+        </div>
+        <div class="preset-row">
+          <button class="preset-btn active" data-ridge="europe" type="button">Central Europe Ridge (3-way split)</button>
+          <button class="preset-btn" data-ridge="nullisland" type="button">Null Island Hub (5-way split)</button>
+          <button class="preset-btn" data-ridge="atlantic" type="button">Mid-Atlantic Ridge (4-way split)</button>
+          <button class="preset-btn" data-ridge="indian" type="button">Arabian / Indian Ridge (3-way split)</button>
+        </div>
+        <div class="controls">
+          <label class="ctrl">Guided target (right panel): <select id="lab4-country"></select></label>
+          <span class="ctrl">28 jittered points ($\pm 6^\circ$) released at $t = 0.35$</span>
+        </div>
+        <div class="dual-grid">
+          <div class="pane">
+            <div class="pane-bar">
+              <span class="pane-name">Unconditional Base (9 Basins)</span>
+              <span id="lab4-stat-uncond" class="pane-stat">…</span>
+            </div>
+            <canvas id="lab4-canvas-uncond" width="460" height="250"></canvas>
+          </div>
+          <div class="pane">
+            <div class="pane-bar">
+              <span class="pane-name">Guided Basin (Base + 1% Nudge)</span>
+              <span id="lab4-stat-guided" class="pane-stat">…</span>
+            </div>
+            <canvas id="lab4-canvas-guided" width="460" height="250"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CHAPTER 06 -->
+    <section id="limits" class="chapter">
+      <div class="ch-kicker">06 · Honest Limits, Prior Art &amp; Minimal PyTorch Code</div>
+      <h2>Where a 1% nudge breaks — and what it connects to in the literature</h2>
+      <div class="callout red">
+        <strong>Two honest failure modes — actually measured:</strong>
+        <ul style="margin: 8px 0 0;">
+          <li><strong>Multi-modal classes break a 1-shot jump from $t = 0$:</strong> A single country is compact, so its centroid $\mu_c$ lies inside the country. Merge <strong>Japan + Brazil</strong> (18,000 km apart) into one split class and $\mu_c$ sits over empty ocean/Africa — a 1-shot jump from $t = 0 \to 0.80$ crashes to <strong><code>0.8%</code></strong>! Yet just <strong>4 tiny symmetry-breaking steps</strong> to $t = 0.25$ let trajectories split east vs. west first, rescuing the mantle jump back to <strong><code>92.6%</code></strong>.</li>
+          <li><strong>High-dimensional images need the frozen model's hidden space $h$:</strong> On raw pixels, Euclidean distance breaks down. Tapping the frozen base model's mid-layer features $h = \Phi_{\text{base}}(x_t, t)$ solves perception — <em>with one sharp twist</em>: nudging $h$ along a discriminative <strong>Linear SVM</strong> normal ($h \leftarrow h + \alpha w_{\text{SVM}}$) fails completely (<code>12.4%</code>), because "looks like Japan" is not the same direction as "accelerate toward Japan"! Regressing a <strong>closed-form linear readout</strong> $\Delta_v = W_c h + b_c$ directly onto the velocity residual $(x_1 - x_0) - v_{\text{base}}$ jumps straight to <strong><code>91.8%</code></strong> with <em>zero backpropagation</em>.</li>
+        </ul>
+      </div>
+
+      <h3>Stress Test A — Multi-Modal Class (Japan + Brazil Together, 18,000 km Apart)</h3>
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Strategy on Split Class (<code>JP + BR</code>, 256 samples)</th>
+            <th class="num">Total Hit (<code>JP + BR</code>)</th>
+            <th class="num">Landed in JP</th>
+            <th class="num">Landed in BR</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="hi"><td>Step-by-step 1% <code>NudgeNet</code> (24 steps, <code>w = 2.0</code>)</td><td class="num">100.0%</td><td class="num">20.3%</td><td class="num">79.7%</td></tr>
+          <tr><td>1-Shot Big Jump <code>t=0 → 0.80</code> (<code>w = 1.0</code>) → uncond</td><td class="num">0.8%</td><td class="num">0.0%</td><td class="num">0.8%</td></tr>
+          <tr class="hi"><td>Symmetry-break (4 steps to <code>t=0.25</code>) → Jump <code>0.25 → 0.75</code> → uncond</td><td class="num">92.6%</td><td class="num">18.8%</td><td class="num">73.8%</td></tr>
+        </tbody>
+      </table>
+
+      <h3>Stress Test B — Linear SVM vs. Closed-Form Residual Head on Frozen 256-D Hidden Space $h$</h3>
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Steering Method on Frozen Base Mid-Layer $h$ (<code>83.0%</code> SVM Acc)</th>
+            <th class="num">Extra Params / Class</th>
+            <th class="num">9-Country Hit Rate</th>
+            <th class="num">Median Error</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Unconditional Base (no steering)</td><td class="num">0</td><td class="num">10.2%</td><td class="num">8,788 km</td></tr>
+          <tr><td>Pure Linear SVM Activation Steering ($h \leftarrow h + \alpha w_{\text{SVM}}$)</td><td class="num">256 (0.1%)</td><td class="num">10.6% – 12.4%</td><td class="num">8,532 km</td></tr>
+          <tr class="hi"><td>Closed-Form Ridge Linear Head on $h$ ($\Delta_v = W_c h + b_c$, 0 backprop)</td><td class="num">514 (0.2%)</td><td class="num">91.8%</td><td class="num">77.6 km</td></tr>
+          <tr class="hi"><td>Our 1% nonlinear <code>NudgeNet(x_t, t, c)</code> (<code>w = 2.0</code>)</td><td class="num">2,386 total (1.0%)</td><td class="num">100.0%</td><td class="num">17.7 km</td></tr>
+        </tbody>
+      </table>
+
+      <h3>How this maps to the research literature</h3>
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Idea We Explored</th>
+            <th>Closest Real Literature</th>
+            <th>Core Mechanism</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Frozen base + tiny $\Delta_\phi(x_t, t, c)$</td><td><strong>DEFT</strong> (Denker et al., NeurIPS 2024)</td><td>Learn a small residual Doob's $h$-transform drift on a frozen diffusion model</td></tr>
+          <tr><td>Nudge decays automatically as $t \to 1$</td><td><strong>Guidance Intervals</strong> (Kynkäänniemi et al., 2024)</td><td>Guidance only shapes early/mid structure; late steps are best left unconditional</td></tr>
+          <tr><td>1 big jump $t = 0 \to H$ + uncond finish</td><td><strong>SDEdit</strong> (Meng et al., ICLR 2022)</td><td>Warm-start unconditional denoising directly on a class-aligned noisy shell $t = H$</td></tr>
+          <tr><td>4 symmetry-break steps before jumping</td><td><strong>Speciation Time</strong> (Biroli et al., 2024)</td><td>Cross the critical mode-splitting time $t_s$ first so each sample commits to one basin</td></tr>
+          <tr><td>Steering inside frozen mid-layer $h$</td><td><strong>h-space / InterFaceGAN / Activation Steering</strong></td><td>Exploit the frozen backbone's learned feature lift — regressing velocity, not class margin</td></tr>
+        </tbody>
+      </table>
+
+      <h3>The entire PyTorch residual training loop (14 lines)</h3>
+      <pre class="code-block"><code># base: frozen unconditional FlowNet (247,810 params)
+# nudge: tiny ResidualNudgeNet(x_t, t, y) (2,386 params — 1.0% of base)
+for step in range(6000):
+    x1, y = sample_labeled_cities(batch=512)
+    x0 = torch.randn_like(x1)
+    t  = torch.rand(len(x1)) * 0.999 + 1e-4
+    xt = (1 - t[:, None]) * x0 + t[:, None] * x1
+
+    with torch.no_grad():
+        v_base = base(xt, t)                   # frozen world field
+
+    residual_target = (x1 - x0) - v_base       # exact Bayes optimum = v_cond - v_base
+    loss = (nudge(xt, t, y) - residual_target).square().mean()
+    opt.zero_grad(); loss.backward(); opt.step()</code></pre>
+
+      <div class="callout warn">
+        <strong>Where this idea still has real applied legs:</strong> low- and medium-dimensional continuous trajectory models — especially <strong>Diffusion / Flow Policies in robotics</strong>, where action chunks look much more like our 2D/3D paths than 4K images, and cutting guidance cost from <code>2.00×</code> down to <code>1.01×</code> (or a single jump) matters directly in a 20–50 Hz control loop.
+      </div>
+    </section>
+
+    <footer class="site-footer">
+      <span>Trails to Places · Part 2 — Real Float16 PyTorch models running 100% locally in your browser.</span>
+      <span>
+        <a href="../diffusion-trails-to-places/index.html">← Part 1: Trails to Places</a> ·
+        <a href="https://github.com/igtzolas179/diffusion-trails-to-places" target="_blank" rel="noopener">PyTorch Repo</a> ·
+        <a href="../../index.html">All Tutorials</a>
+      </span>
+    </footer>
+  </main>
+</body>
+</html>

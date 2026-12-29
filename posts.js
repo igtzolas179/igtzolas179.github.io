@@ -26,6 +26,24 @@ window.POSTS = [
     summary: "From Κοντορεβιθούλης dropping rice in the forest to live neural sampling in your browser. Dive from 1,293 coastal cities into Earth's core, bloom out of Null Island (0, 0) into nine countries, watch learned score sinks split across noise levels, inspect the implicit CFG classifier field, and see why 4-step Flow Matching cuts straight through Earth's mantle where DDPM zig-zags 19×.",
     tags: ["Diffusion", "Flow Matching", "Score Matching", "Generative Models"],
     extras: [
+      { label: "Part 2: 1% Residual Nudge Guidance", url: "./tutorials/diffusion-guidance-nudge/index.html" },
+      { label: "Training & PyTorch repo", url: "https://github.com/igtzolas179/diffusion-trails-to-places", external: true }
+    ]
+  },
+  {
+    title: "Steering Diffusion for 1% of the Cost: Residual Nudge Networks (Part 2)",
+    section: "Tutorials",
+    featured: true,
+    visual: "diffusion",
+    accent: "teal",
+    date: "2026-12-30",
+    format: "Interactive · 4 in-browser Float16 models + 4 live labs",
+    readTime: "15 min",
+    url: "./tutorials/diffusion-guidance-nudge/index.html",
+    summary: "Can a tiny 2,386-parameter (4.7 KB) residual network steer a frozen unconditional Flow Matching model to any country with 100% accuracy — and what happens if you only call it once? Compare uniform winds vs. position-aware nudges, watch ||Δ|| drop 65× automatically as trajectories enter Japan, test single-jump teleportation (13 base / 1 nudge calls), and click watershed ridges to see why conditional fields feel rigid to noise.",
+    tags: ["Diffusion", "Flow Matching", "CFG", "Guidance", "PyTorch"],
+    extras: [
+      { label: "Part 1: Trails to Places", url: "./tutorials/diffusion-trails-to-places/index.html" },
       { label: "Training & PyTorch repo", url: "https://github.com/igtzolas179/diffusion-trails-to-places", external: true }
     ]
   },
