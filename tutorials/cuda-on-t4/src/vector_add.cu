@@ -54,9 +54,9 @@ int main(int argc, char **argv) {
     CUDA_CHECK(cudaMemcpy(dev_b, h_b, bytes, cudaMemcpyHostToDevice));
 
     // 3. Launch enough classes (blocks) to cover all 1,000,000 elements.
-    // On a Tesla T4 (40 schools, 1,024 students and 16 classrooms max per school):
+    // On a Tesla T4 (40 schools, 4 teacher rooms = 1,024 students max, 16 class slots in metadata):
     //   threadsPerBlock = 256 -> 4 classes/school (100% occupancy), 3,907 classes total.
-    //   threadsPerBlock = 32  -> 16 classes/school (50% occupancy, hits 16-room ceiling).
+    //   threadsPerBlock = 32  -> 16 classes/school (50% occupancy, hits 16-class metadata ceiling).
     int blocksPerGrid = (size + threadsPerBlock - 1) / threadsPerBlock;
 
     // Warmup launch
