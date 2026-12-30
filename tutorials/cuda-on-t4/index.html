@@ -1390,6 +1390,24 @@ int tx = threadIdx.x % 16, ty = threadIdx.x / 16;</pre>
         <p><b>Yes — that is the complete, silicon-exact picture of a Tesla T4 SM.</b> Notice there are <i>not</i> two separate warp waiting rooms: the school's 32 warp slots <i>are</i> the <code>4 × 8</code> warp slots sitting inside the 4 teacher quadrants.</p>
         <p class="sumline"><b>In one sentence:</b> Each school has <b>4 teacher quadrants</b> (each holding up to <b>8 rigid 32-seat warps</b> + a pooled <b>16,384-register bank</b>, issuing to <b>1 warp per clock cycle</b>), wired together by <b>school-level metadata</b> (max <b>16 resident classes</b>, per-class <code>__syncthreads()</code> barrier counters, and private slices of the unified <b>64 KB shared-memory whiteboard</b>).</p>
       </section>
+
+      <section class="wide">
+        <h3>7. How is control divergence handled inside a 32-student row?</h3>
+        <blockquote class="quote">“We have students who execute the same instructions in the same warp as told by the teacher (warp scheduler). How is control divergence handled? How can this map to the analogy we have here with the students?”</blockquote>
+        <p><b>Picture the teacher holding a 32-box attendance sheet (the 32-bit active execution mask) while calling out instructions.</b> Because the teacher only has <b>one voice</b> (issues 1 command per clock cycle to the row), all 32 seats cannot hear two different instructions at the same time. When an <code>if / else</code> splits seats <i>inside the same 32-student row</i> — for example <code>if (threadIdx.x % 2 == 0) { /* A */ } else { /* B */ }</code> — the teacher runs both branches back-to-back as two serialized passes:</p>
+        <table class="cmp">
+          <tbody>
+            <tr><th>Pass 1 — <code>if</code> branch</th><td>The teacher checks only the <b>even seats</b> on the attendance sheet (<code>101010…</code>) and calls out branch A. Odd seats sit <b>masked idle</b> (pencils down — no write to registers or memory), still burning the clock cycle.</td></tr>
+            <tr><th>Pass 2 — <code>else</code> branch</th><td>The teacher flips the sheet to the <b>odd seats</b> (<code>010101…</code>) and calls out branch B. Now the even seats sit frozen, waiting for the row to finish.</td></tr>
+            <tr><th>Reconvergence</th><td>After the <code>if / else</code> ends, the teacher checks <b>all 32 boxes</b> again (<code>111111…</code>) and the full row resumes lockstep at 100% speed.</td></tr>
+          </tbody>
+        </table>
+        <ul class="checks" style="margin-top:10px;">
+          <li><b>Divergence only happens inside the same 32-student row:</b> If Row 0 (seats 0–31) all take <code>if</code> and Row 1 (seats 32–63) all take <code>else</code> — e.g. <code>if (threadIdx.x / 32 == 0)</code> — there is <b>0% divergence</b>. Each row gets a single full-speed pass with all 32 boxes checked.</li>
+          <li><b>Turing (T4) nuance — Independent Thread Scheduling:</b> Starting with Volta/Turing, each of the 32 students keeps their own tiny bookmark (per-thread program counter), so the teacher can interleave Pass 1 and Pass 2 to avoid lock deadlocks between students in the same row. Throughput is still serialized, though: the teacher still has only <b>one voice</b> (1 command per cycle), so diverging halves still take ~2× as long.</li>
+        </ul>
+        <p class="sumline"><b>Try it live:</b> Step through Pass 1, Pass 2, and a 0%-divergence warp-aligned branch in <a href="#" data-go-tab="tags" style="color:var(--accent);font-weight:600;">4. Name tags &amp; traps → Trap 2 (Warp divergence)</a>.</p>
+      </section>
     </div>
 
     <div class="bridge" style="margin-top:18px;">
