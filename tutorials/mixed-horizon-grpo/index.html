@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en" data-theme-auto>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Mixed-Horizon Branching GRPO (MH-GRPO): heterogeneous lookahead horizons h=[1,2,3,4] inside one GRPO advantage group for multi-turn information-seeking LLMs (Qwen3-1.7B/4B on Apple M1 Max)." />
+  <title>Mixed-Horizon Branching GRPO (MH-GRPO) — Visual Paper &amp; Interactive Explorer</title>
+  <link rel="icon" type="image/svg+xml" href="../../favicon.svg" />
+  <script src="../../site-theme.js"></script>
+  <link rel="stylesheet" href="../../site-bar.css" />
+  <link rel="stylesheet" href="../diffusion-trails-to-places/vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="./styles.css" />
+  <script defer src="../diffusion-trails-to-places/vendor/katex/katex.min.js"></script>
+  <script defer src="../diffusion-trails-to-places/vendor/katex/auto-render.min.js"></script>
+  <script defer src="./app.js"></script>
+</head>
+<body>
+  <header class="site-topbar" aria-label="Portfolio navigation">
+    <div class="site-topbar-inner">
+      <a class="site-topbar-home" href="../../index.html">← Home<span class="home-extra"> · Tutorials</span></a>
+      <nav class="site-topbar-nav" aria-label="Switch tutorial">
+        <a href="../diffusion-trails-to-places/index.html">Diffusion</a>
+        <a href="../diffusion-guidance-nudge/index.html">1% Nudge</a>
+        <a href="./index.html" aria-current="page">MH-GRPO</a>
+        <a href="../cuda-on-t4/index.html">CUDA T4</a>
+        <a href="../tree-models-from-scratch/index.html">Tree Models</a>
+        <a href="../rl-fundamentals/index.html">Deep RL</a>
+        <a href="../nn-journalist/index.html">NN &amp; GNN</a>
+        <a href="../transformer-superheroes/index.html">Attention</a>
+      </nav>
+      <div class="site-topbar-actions">
+        <button class="site-topbar-theme" id="site-theme-toggle" data-site-theme-toggle type="button" aria-label="Toggle light and dark theme">☀ Light</button>
+      </div>
+    </div>
+  </header>
+
+  <header class="site-header">
+    <div class="brand-row">
+      <a class="brand" href="#top"><span class="brand-dot">●</span>Mixed-Horizon Branching GRPO</a>
+      <a class="nav-pill" href="https://github.com/igtzolas179/mixed-horizon-grpo/blob/main/paper/MH_GRPO_Paper.pdf" target="_blank" rel="noopener noreferrer">Paper PDF ↗</a>
+      <a class="nav-pill" href="https://github.com/igtzolas179/mixed-horizon-grpo" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+    </div>
+    <nav class="site-nav" aria-label="Sections">
+      <a href="#problem">01 Problem</a>
+      <a href="#method">02 Method &amp; Lab</a>
+      <a href="#benchmarks">03 300-Game Explorer</a>
+      <a href="#causal">04 2×2 Causal</a>
+      <a href="#battleship">05 Battleship</a>
+      <a href="#mastermind">06 Mastermind &amp; Code</a>
+    </nav>
+  </header>
+
+  <main id="top" class="page">
+    <section class="hero">
+      <span class="kicker">Research Preprint · Multi-Turn LLM Post-Training · Qwen3-1.7B / 4B · Zero SFT · Zero Tools</span>
+      <h1>Mixed-Horizon Branching GRPO (MH-GRPO)</h1>
+      <p class="lead">
+        Extending critic-free GRPO to multi-turn information-seeking tasks exposes a sharp tension between <em>myopic exploitation</em> and <em>delayed-payoff exploration</em>. What happens if we fork $G$ branches from the <strong>same intermediate board state (Anchor)</strong> with <strong>heterogeneous lookahead horizons</strong> $\mathbf{h} = [1, 2, 3, 4]$ inside the <em>same</em> GRPO advantage group — trained end-to-end from scratch in PyTorch on a single <strong>Apple M1 Max (32 GB)</strong>?
+      </p>
+      <div class="hero-actions">
+        <a class="action-btn primary" href="https://github.com/igtzolas179/mixed-horizon-grpo/blob/main/paper/MH_GRPO_Paper.pdf" target="_blank" rel="noopener noreferrer">Read 12-Page Paper PDF ↗</a>
+        <a class="action-btn" href="https://github.com/igtzolas179/mixed-horizon-grpo" target="_blank" rel="noopener noreferrer">Code &amp; 16 Cached Eval JSONs ↗</a>
+        <a class="action-btn" href="#lab1">Jump to Interactive Simulator ↓</a>
+      </div>
+      <div class="stat-strip">
+        <div class="stat-card">
+          <div class="num">6.3×</div>
+          <div class="lbl">Zero-Oracle Code Breaker win lift (<code>6.0% → 38.0%</code>, <code>p &lt; 10⁻⁴</code>, zero SFT)</div>
+        </div>
+        <div class="stat-card">
+          <div class="num blue">−30.1%</div>
+          <div class="lbl">Fewer rollout turns than full <code>fixed</code> Ep 30 (<code>672</code> vs <code>961</code>) at tied <code>38.0%</code> wins</div>
+        </div>
+        <div class="stat-card">
+          <div class="num gold">0.0%</div>
+          <div class="lbl">Zero-variance skipped anchors on Zero-Oracle PosCB (<code>0/77</code>) &amp; Battleship (<code>0/120</code>)</div>
+        </div>
+        <div class="stat-card">
+          <div class="num purple">4.2×</div>
+          <div class="lbl">Lower peak KL vs uniform <code>fixed</code> on Battleship (<code>0.34</code> vs <code>1.42</code>)</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 01 -->
+    <section id="problem" class="chapter">
+      <div class="ch-kicker">01 · Why Multi-Turn GRPO Breaks</div>
+      <h2>Three failure modes of homogeneous lookahead horizons</h2>
+      <p>
+        In single-turn math or coding, GRPO compares $G$ completions for one prompt using a verifiable final score. In <strong>multi-turn information-seeking tasks</strong> (diagnostic questioning, debugging, Mastermind, Battleship), a move that looks weak on Turn 1 — a <em>strategic sacrifice</em> that deliberately gives up immediate hits/greens to test unvisited hypotheses — often unlocks a fast win 2–3 turns later.
+      </p>
+      <p>
+        When all $G$ branches in a GRPO group share the same rollout horizon, every standard baseline fails on a distinct axis:
+      </p>
+      <ul>
+        <li><strong><code>single</code> ($\mathbf{h} = [1,1,1,1]$) — Myopia &amp; Group Collapse:</strong> Single-step rollouts penalize exploratory probes whose payoff arrives 2–4 turns later. Worse, once the policy peaks on one greedy opening move, all 4 branches score identically ($\sigma_R = 0$), starving GRPO of updates (<strong>20.0%–67.0%</strong> skipped anchors).</li>
+        <li><strong><code>fixed</code> ($\mathbf{h} = [4,4,4,4]$) — Compute &amp; KL Overhead:</strong> Rolling every branch to depth 4 burns <code>16 turns/anchor</code> vs <code>10</code> (<strong>+43%–58%</strong> extra rollout compute per episode), triggers up to <strong>4.2× higher peak KL</strong> under compact LoRA updates, and underperforms on dense-info Code Breaker (<code>21%</code> vs <code>26%</code>).</li>
+        <li><strong><code>random</code> ($\mathbf{h} = [H,H,H,H]$) — Cross-Step Gradient Tug-of-War:</strong> Sampling one shared random horizon $H \sim \mathcal{U}\{1..4\}$ per anchor matches <code>mixed</code>'s rollout budget, yet alternates between greedy <code>h=1</code> updates and deep <code>h=4</code> updates across anchors — triggering high skip rates (<code>12.6%–51.7%</code>), KL spikes up to <code>1.86</code>, and collapse (<strong>4%–5%</strong> wins on Code Breaker).</li>
+      </ul>
+      <div class="callout green">
+        <strong>Core counter-intuitive bet of MH-GRPO:</strong> While prior analyses of variable-horizon GRPO warn against mixing unequal trajectory lengths inside one group (motivating length-stratified baselines), MH-GRPO <em>deliberately</em> pairs heterogeneous horizons $\mathbf{h} = [1,2,3,4]$ from the exact same Anchor state inside one GRPO group — using per-turn efficiency normalization and $1/(G \cdot T_i)$ gradient parity so greedy exploitation ($h=1$) and multi-step exploration ($h=2,3,4$) compete head-to-head on every update.
+      </div>
+    </section>
+
+    <!-- SECTION 02 -->
+    <section id="method" class="chapter">
+      <div class="ch-kicker">02 · Method &amp; Interactive Advantage Simulator</div>
+      <h2>Anchor-state forking, per-turn rewards, and $1/(G \cdot T_i)$ gradient parity</h2>
+      <p>
+        At inference time (<code>eval</code> / <code>play</code>), the trained LLM always acts strictly <strong>one turn at a time</strong> with zero external solver tools. Multi-horizon branching runs <em>only</em> during RL training: at $K$ intermediate board states (Anchors: Turns 1/3/5 on Code Breaker, Shots 1/5/9/13 on Battleship), we clone the board into $G=4$ copies with horizons $\mathbf{h} = [1,2,3,4]$, roll active branches out in batched KV-cached passes (stopping early on victory), and update the LoRA policy with exact $1/G$ gradient parity across branches:
+      </p>
+
+      <div class="fig-frame">
+        <div class="fig-paper">
+          <img src="./figures/fig0_architecture.svg" alt="Mixed-Horizon Branching GRPO architecture diagram showing 3 anchors and heterogeneous branches h=[1,2,3,4]" />
+        </div>
+        <div class="fig-cap">
+          <strong>Figure 1 — MH-GRPO Architecture.</strong> From each shared Anchor board state, $G=4$ branches fork with distinct lookahead depths $\mathbf{h}=[1,2,3,4]$ (10 rollout turns vs. 16 for uniform <code>fixed</code>). Short greedy moves ($h=1$) and multi-turn strategic sacrifices ($h=2,3,4$) are scored in the same GRPO advantage group.
+        </div>
+      </div>
+
+      <div class="math-card">
+        $$\mathcal{L}_{\text{MH-GRPO}}(\theta) \;=\; -\frac{1}{G}\sum_{i=1}^{G} \frac{1}{T_i}\sum_{k=1}^{T_i} \frac{1}{|y_{i,k}|}\sum_{j=1}^{|y_{i,k}|}
+        \Big[\min\!\big(\rho_{i,k,j} A_i,\; \operatorname{clip}(\rho_{i,k,j}, 1-\epsilon, 1+\epsilon) A_i\big) - \beta\,\mathbb{D}_{\text{KL}}(\pi_\theta \,\|\, \pi_{\text{ref}})\Big]$$
+        <div class="math-cap">
+          Each branch $i$ of actual length $T_i \le h_i$ receives total gradient weight $1/G$ (each turn scaled by $1/(G \cdot T_i)$), preventing 4-turn trajectories from drowning out 1-turn trajectories. $\mathbb{D}_{\text{KL}}$ uses the non-negative Schulman $k_3$ estimator with log-ratios clamped to $[-8, 8]$.
+        </div>
+      </div>
+
+      <div id="lab1" class="lab">
+        <div class="lab-head">
+          <div class="lab-title">Interactive Lab 1 — Trap-State Anchor Fork &amp; GRPO Advantage Simulator</div>
+          <span class="lab-badge">Live Group Normalization</span>
+        </div>
+        <div class="trap-banner">
+          <div>
+            <strong>Anchor Board Trap:</strong> Turn 1 guess <code>1234</code> →
+            <span class="tiles"><span class="tile g">G</span><span class="tile g">G</span><span class="tile g">G</span><span class="tile x">_</span></span>
+            (5 codes left, hidden secret <code>1236</code>)
+          </div>
+          <div>Sacrifice probe <code>5612</code> tests 2 candidates at once (1.92 bits vs 0.72)</div>
+        </div>
+        <div class="controls-row">
+          <div class="pill-group">
+            <span class="pill-label">Arm:</span>
+            <button type="button" class="pill-btn" data-lab1-arm="single">single [1,1,1,1]</button>
+            <button type="button" class="pill-btn" data-lab1-arm="random">random [H,H,H,H]</button>
+            <button type="button" class="pill-btn" data-lab1-arm="fixed">fixed [4,4,4,4]</button>
+            <button type="button" class="pill-btn active" data-lab1-arm="mixed">mixed [1,2,3,4]</button>
+          </div>
+          <div class="pill-group">
+            <span class="pill-label">Reward:</span>
+            <button type="button" class="pill-btn active" data-lab1-mode="game_only">Zero-Oracle (game_only)</button>
+            <button type="button" class="pill-btn" data-lab1-mode="info">Oracle (Δlog₂|C|)</button>
+          </div>
+        </div>
+        <div id="lab1-branches" class="branch-grid"></div>
+        <div class="metrics-bar">
+          <div class="m-box"><div id="lab1-turns" class="m-val">…</div><div class="m-lbl">Turns / Anchor (actual / budget)</div></div>
+          <div class="m-box"><div id="lab1-mean" class="m-val">…</div><div class="m-lbl">Group Mean Reward R̄</div></div>
+          <div class="m-box"><div id="lab1-std" class="m-val">…</div><div class="m-lbl">Group Std σ_R (0 = Skip!)</div></div>
+          <div class="m-box"><div id="lab1-parity" class="m-val gold">…</div><div class="m-lbl">Total Grad Share / Branch</div></div>
+        </div>
+        <div id="lab1-note" class="callout" style="margin-bottom:0;"></div>
+      </div>
+
+      <div class="callout warn">
+        <strong>Honest remark on residual horizon confounding:</strong> Per-turn averaging removes <em>linear</em> length scaling, but because longer horizons in <code>game_only</code> mode observe richer late-turn clues and get more chances to trigger the terminal $R_{\text{win}}$ bonus, $\mathbb{E}[R(\tau_i) \mid h_i]$ is not strictly identical across $h_i \in \{1,2,3,4\}$. This residual spread contributes to keeping $\sigma_R > 0$; per-horizon advantage logging ($\mathbb{E}[A \mid h]$) is instrumented in the released trainers, and subtracting a running per-horizon baseline $\mu_h$ is a clean theoretical next step.
+      </div>
+    </section>
+
+    <!-- SECTION 03 -->
+    <section id="benchmarks" class="chapter">
+      <div class="ch-kicker">03 · Interactive 300-Game Benchmark Explorer</div>
+      <h2>Strictly equal-episode (E=30) &amp; compute-matched (Ep 20) results</h2>
+      <p>
+        Every checkpoint uses <strong><code>Qwen3-1.7B</code> + 1% LoRA</strong> (<code>17.4M</code> trainable params, <code>bfloat16</code>, zero SFT, zero tools), evaluated on <strong>100 fixed unseen test games (<code>seed=9999</code>)</strong> per suite with 95% bootstrap CIs (<code>10,000</code> resamples) and two-sided paired permutation tests (<code>20,000</code> resamples). Toggle across all three suites and metrics below:
+      </p>
+
+      <div class="lab">
+        <div class="lab-head">
+          <div class="lab-title">Interactive Lab 2 — Verified 16-Checkpoint Benchmark Explorer</div>
+          <span class="lab-badge">100 Unseen Games / Suite</span>
+        </div>
+        <div class="controls-row">
+          <div class="pill-group">
+            <span class="pill-label">Benchmark:</span>
+            <button type="button" class="pill-btn active" data-lab2-suite="poscb_go">1. Zero-Oracle Code Breaker</button>
+            <button type="button" class="pill-btn" data-lab2-suite="poscb_info">2. Oracle Code Breaker (2×2)</button>
+            <button type="button" class="pill-btn" data-lab2-suite="battleship">3. 5×5 Battleship</button>
+          </div>
+        </div>
+        <div class="controls-row">
+          <div id="lab2-metrics" class="pill-group"></div>
+        </div>
+        <div id="lab2-subtitle" style="font-family:var(--mono);font-size:0.78rem;color:var(--soft);margin-bottom:8px;"></div>
+        <div id="lab2-bars" class="chart-bars"></div>
+        <div id="lab2-note" class="callout" style="margin-bottom:0;"></div>
+      </div>
+
+      <div class="fig-frame">
+        <div class="fig-paper">
+          <img src="./figures/fig1_poscb_frontier.svg" alt="Zero-Oracle Positional Code Breaker compute vs win rate frontier and skipped anchors across suites" />
+        </div>
+        <div class="fig-cap">
+          <strong>Figure 2 — Flagship Zero-Oracle Code Breaker Frontier &amp; Group Collapse.</strong> (a) <code>mixed</code> reaches <code>38.0%</code> wins in <code>672</code> turns — significantly beating <code>single</code> (<code>24.0%</code>, <code>p = 0.0375</code>) and compute-matched <code>random</code> (<code>4.0%</code>, <code>p &lt; 10⁻⁴</code>), numerically leading compute-matched <code>fixed</code> Ep 20 (<code>32.0%</code>, <code>p = 0.4122</code>), and matching full <code>fixed</code> Ep 30 (<code>38.0%</code>) at <code>30.1%</code> fewer rollout turns. (b) Zero-variance skipped anchors drop to <code>0.0%</code> on both Zero-Oracle PosCB and Battleship.
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 04 -->
+    <section id="causal" class="chapter">
+      <div class="ch-kicker">04 · Causal 2×2 Reward-Density Ablation</div>
+      <h2>Why dense oracle shaping masks myopia — and why removing it unlocks 38%</h2>
+      <p>
+        On the exact same 100 unseen 4-digit secrets (<code>seed=9999</code>), we compared an <strong>Oracle <code>info</code></strong> reward (which runs an exact candidate-space solver $\Delta\log_2|\mathcal{C}|$ on every turn) against pure observable <strong>Zero-Oracle <code>game_only</code></strong> feedback (Wordle-style $0.25\,G_k + 0.10\,Y_k$ plus terminal win bonus):
+      </p>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Reward Regime</th>
+              <th>Arm (30 ep)</th>
+              <th class="num">Turns</th>
+              <th class="num">Skip %</th>
+              <th class="num">Peak KL</th>
+              <th class="num">Win % [95% CI]</th>
+              <th class="num">Fast ≤4</th>
+              <th class="num">Rep %</th>
+              <th class="num">mixed vs Arm</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td>Oracle <code>info</code></td><td><code>single</code></td><td class="num">352</td><td class="num">67.0%</td><td class="num">0.217</td><td class="num">26.0% [18, 35]</td><td class="num">11.0%</td><td class="num">20.3%</td><td class="num">+0.0% (p=1.00)</td></tr>
+            <tr><td>Oracle <code>info</code></td><td><code>random</code></td><td class="num">735</td><td class="num">25.0%</td><td class="num">1.862</td><td class="num">5.0% [1, 10]</td><td class="num">3.0%</td><td class="num">26.0%</td><td class="num"><strong>+21.0% (p=0.0001)</strong></td></tr>
+            <tr><td>Oracle <code>info</code></td><td><code>fixed</code></td><td class="num">957</td><td class="num">5.9%</td><td class="num">0.137</td><td class="num">21.0% [13, 29]</td><td class="num">7.0%</td><td class="num">15.7%</td><td class="num">+5.0% (p=0.3555)</td></tr>
+            <tr class="hi"><td>Oracle <code>info</code></td><td><code>mixed</code> (Ours)</td><td class="num">606</td><td class="num">5.9%</td><td class="num">0.197</td><td class="num">26.0% [18, 35]</td><td class="num">11.0%</td><td class="num">11.5%</td><td class="num">—</td></tr>
+            <tr><td>Zero-Oracle</td><td><code>single</code></td><td class="num">348</td><td class="num">25.3%</td><td class="num">0.404</td><td class="num">24.0% [16, 33]</td><td class="num">12.0%</td><td class="num">23.5%</td><td class="num"><strong>+14.0% (p=0.0375)</strong></td></tr>
+            <tr><td>Zero-Oracle</td><td><code>random</code></td><td class="num">720</td><td class="num">51.7%</td><td class="num">0.632</td><td class="num">4.0% [1, 8]</td><td class="num">4.0%</td><td class="num">36.8%</td><td class="num"><strong>+34.0% (p&lt;10⁻⁴)</strong></td></tr>
+            <tr><td>Zero-Oracle</td><td><code>fixed</code> (Ep 20†)</td><td class="num">≈640</td><td class="num">—</td><td class="num">—</td><td class="num">32.0% [23, 41]</td><td class="num">17.0%</td><td class="num">14.4%</td><td class="num">+6.0% (p=0.4122)</td></tr>
+            <tr><td>Zero-Oracle</td><td><code>fixed</code> (Ep 30)</td><td class="num">961</td><td class="num">1.4%</td><td class="num">0.176</td><td class="num">38.0% [29, 48]</td><td class="num">15.0%</td><td class="num">10.2%</td><td class="num">+0.0% (p=1.00)</td></tr>
+            <tr class="hi"><td>Zero-Oracle</td><td><code>mixed</code> (Ours)</td><td class="num">672</td><td class="num">0.0%</td><td class="num">0.193</td><td class="num">38.0% [29, 47]</td><td class="num">20.0%</td><td class="num">13.4%</td><td class="num">—</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        Two clean causal takeaways: (1) dense oracle shaping lets <code>single</code> cheat myopia because Turn-1 sacrifices immediately earn high $\Delta\log_2|\mathcal{C}|$, and (2) removing the oracle actually <strong>lifts <code>mixed</code> by +12% wins</strong> (<code>26% → 38%</code>) because noisy early entropy bonuses stop distracting multi-horizon optimization from closing out the code.
+      </p>
+    </section>
+
+    <!-- SECTION 05 -->
+    <section id="battleship" class="chapter">
+      <div class="ch-kicker">05 · Secondary Cross-Domain Check: 5×5 Battleship</div>
+      <h2>KL stability, repeat elimination, and an honest trade-off</h2>
+      <p>
+        On 5×5 Battleship (3 hidden ships $[3,2,2]$, $T_{\max}=25$), a naive space-separated ASCII grid (<code>A . . o . .</code>) suffers BPE dot-whitespace merging that caused Base <code>Qwen3-1.7B</code> to repeat <code>71.3%</code> of shots. Switching to explicit row-labeled coordinates (<code>Row A: A1(.) A2(o) ...</code>) eliminated tokenization corruption without giving strategy hints.
+      </p>
+      <div class="fig-frame">
+        <div class="fig-paper">
+          <img src="./figures/fig2_battleship_dynamics.svg" alt="5x5 Battleship max anchor KL curves across episodes 1 to 30 and policy diagnostics" />
+        </div>
+        <div class="fig-cap">
+          <strong>Figure 3 — 5×5 Battleship Training Stability &amp; Diagnostics.</strong> (a) <code>mixed</code> keeps KL smoothly bounded ($\le 0.34$), avoiding the <code>1.42</code> KL spike of <code>fixed</code> (which dipped format accuracy to <code>78.1%</code> at Ep 10). (b) <code>mixed</code> preserves active-hit follow-up (<code>40.4%</code>) and open-water parity (<code>57.1%</code>) without the degradation seen in <code>random</code> or <code>fixed</code> Ep 30.
+        </div>
+      </div>
+      <div class="callout red">
+        <strong>Candid boundary we explicitly report:</strong> On 5×5 Battleship, mathematical <strong>non-repeating Random guessing already wins 100% in <code>22.23</code> avg shots</strong> (vs Hunt+Parity at <code>16.51</code>). Neither <code>mixed</code> (<code>22.59</code>) nor <code>fixed</code> (<code>22.18–22.38</code>) outperforms <code>22.23</code> (all <code>p ≥ 0.44</code>). Thus, 30-episode Battleship gains primarily reflect <em>repeat elimination and KL discipline</em> — where uniform 4-shot rollouts expose <code>fixed</code> to more repeat penalties per anchor and suppress repeats faster (<code>80%</code> Ep 20 / <code>94%</code> Ep 30 vs <code>65%</code>, <code>p = 0.0166</code> at matched compute) at the cost of a <code>4.2×</code> KL spike.
+      </div>
+    </section>
+
+    <!-- SECTION 06 -->
+    <section id="mastermind" class="chapter">
+      <div class="ch-kicker">06 · Diagnostic Scaling Study, Apple Silicon Craft &amp; PyTorch Core</div>
+      <h2>Mastermind 1.7B → 4B: verification vs. NP-hard CSP inversion</h2>
+      <p>
+        On Classic Summed-Clue Mastermind (where positional feedback collapses into summed <code>E EXACT, M MISPLACED</code> counts), scaling <code>Qwen3-1.7B → 4B</code> with decomposed $\min(c, g)$ verification SFT lifts per-check CoT arithmetic accuracy from <strong>48.4% → 86.4%</strong> (<code>91.5%</code> at 512 tokens). Yet even at <code>4B</code>, the model solves <strong>0/76</strong> Turn-5 4-clue CSP inversions without external tools — so expected reward favors fast unverified guessing ($\mathbb{E}[R] = +0.30$) over verbose cutoff-prone checking ($\mathbb{E}[R] \approx -0.06$), driving late-RL verification collapse.
+      </p>
+
+      <div class="lab">
+        <div class="lab-head">
+          <div class="lab-title">Interactive Lab 3 — Emergent Exploratory Sacrifice Replay (Unseen Secret <code>3516</code>)</div>
+          <span class="lab-badge">Pure MH-GRPO · 1.7B · Zero SFT · Ep 5</span>
+        </div>
+        <div class="controls-row">
+          <div class="pill-group">
+            <span class="pill-label">Step through turns:</span>
+            <button type="button" class="pill-btn" data-replay-btn="1">Turn 1</button>
+            <button type="button" class="pill-btn" data-replay-btn="2">Turn 2</button>
+            <button type="button" class="pill-btn active" data-replay-btn="3">Turn 3 (Sacrifice!)</button>
+          </div>
+        </div>
+        <div class="replay-steps">
+          <div class="replay-step shown" data-replay-step="1">
+            <div class="replay-head">
+              <span><strong>Turn 1:</strong> <code>1234</code> → <code>0 EXACT, 2 MISPLACED</code></span>
+              <span>Space: <code>1,296 → 312</code> · Info: <code>3.06 / 3.04 bits (100%)</code></span>
+            </div>
+            <p class="replay-desc">Consistent: <strong>YES</strong>. Clean 4-distinct opener achieves 100% of optimal expected information gain.</p>
+          </div>
+          <div class="replay-step shown" data-replay-step="2">
+            <div class="replay-head">
+              <span><strong>Turn 2:</strong> <code>5612</code> → <code>1 EXACT, 2 MISPLACED</code></span>
+              <span>Space: <code>312 → 36</code> · Info: <code>3.22 / 3.23 bits (99.7%)</code></span>
+            </div>
+            <p class="replay-desc">Consistent: <strong>YES</strong>. Tests unvisited digits <code>5, 6</code> alongside <code>1, 2</code>, collapsing possibilities nearly 9× in one move.</p>
+          </div>
+          <div class="replay-step shown sac active" data-replay-step="3">
+            <div class="replay-head">
+              <span><strong>Turn 3:</strong> <code>3615</code> → <code>2 EXACT, 2 MISPLACED</code></span>
+              <span>Space: <code>36 → 3</code> · Info: <code>2.96 / 3.02 bits (98.0%)</code></span>
+            </div>
+            <p class="replay-desc">Consistent: <strong>NO* (Exploratory Sacrifice)</strong>. A 1-turn consistency referee would punish <code>3615</code> for breaking Turn 2's clue — yet it exposes all four secret digits <code>{3,6,1,5}</code> and collapses <code>36 → 3</code> codes in one turn!</p>
+          </div>
+        </div>
+      </div>
+
+      <h3>Local Post-Training Engineering on 32 GB Apple Silicon (M1 Max)</h3>
+      <div class="sys-grid">
+        <div class="sys-card">
+          <h4>Fused Cross-Entropy Log-Probs</h4>
+          <p>Avoids materializing full <code>float32</code> softmax over Qwen3's <code>151,936</code>-token vocab (preventing SSD swap on 32 GB unified memory), casting only the final per-token log-probs to <code>float32</code>.</p>
+        </div>
+        <div class="sys-card">
+          <h4>1-Turn Micro-Batched Accumulation</h4>
+          <p>Strips left-padding before backward passes and accumulates exact gradients one turn sequence at a time (<code>4×</code> lower peak RAM) with <code>use_cache=True</code> only during batched rollouts.</p>
+        </div>
+        <div class="sys-card">
+          <h4>Tokenizer-Clean State Design</h4>
+          <p>Diagnosed BPE dot-whitespace merging on 5×5 ASCII grids (<code>71.3%</code> repeat rate) and switched to explicit coordinate-tagged rows with zero strategy hints.</p>
+        </div>
+        <div class="sys-card">
+          <h4>Honest Post-Review Code Fixes</h4>
+          <p>Reported v1 checkpoints used PEFT's default <code>lora_dropout=0.05</code> and a shared <code>rng</code>; released trainers fix both (<code>lora_dropout=0.0</code>, decoupled <code>secret_rng</code>/<code>algo_rng</code>, greedy <code>T=0.0</code> eval, <code>E[A|h]</code> logging).</p>
+        </div>
+      </div>
+
+      <h3>Core Horizon-Balanced GRPO Update Loop (PyTorch)</h3>
+      <pre class="code-block"><code># Exact 1/(G * T_i) horizon-balanced GRPO update (from train_grpo_pos_horizon.py)
+for adv_val, turn_list in active_branches:
+    scale = n_branches * float(len(turn_list))       # 1 / (G * T_i) gradient parity
+    adv_t = torch.tensor(adv_val, dtype=torch.float32, device=device)
+
+    for seq_ids, seq_mask, comp_mask, old_lp, ref_lp in turn_list:
+        new_lp = compute_per_token_log_probs(model, seq_ids, seq_mask)  # fused F.cross_entropy -> float32
+        ratio = torch.exp(torch.clamp(new_lp - old_lp, -8.0, 8.0))
+        policy_obj = torch.minimum(
+            ratio * adv_t,
+            torch.clamp(ratio, 1.0 - eps, 1.0 + eps) * adv_t,
+        )
+        log_r_ref = torch.clamp(ref_lp - new_lp, -8.0, 8.0)
+        kl_k3 = torch.exp(log_r_ref) - log_r_ref - 1.0                 # non-negative Schulman k3 KL
+
+        seq_loss = (-(policy_obj - beta * kl_k3) * comp_mask).sum() / comp_mask.sum().clamp(min=1.0)
+        (seq_loss / scale).backward()                                   # exact micro-batched accumulation</code></pre>
+
+      <h3>Open Limitations &amp; Next Steps (Full Transparency)</h3>
+      <ul>
+        <li><strong>Single training seed (<code>seed=42</code>) &amp; compact scale (<code>1.7B–4B</code>):</strong> Every evaluation spans 100 unseen games with bootstrap CIs &amp; paired permutation tests, while training used 1 seed per arm on a single laptop. Multi-seed replication (3–5 seeds) on the cleaned <code>lora_dropout=0.0</code> trainer is the natural v2 step.</li>
+        <li><strong>Empirical $\mathbb{E}[A \mid h]$ &amp; per-horizon centering:</strong> Measuring per-horizon win share and subtracting a running per-horizon baseline $\mu_h$ will cleanly separate genuine Explore-vs-Exploit contrast from residual horizon expectation spread.</li>
+        <li><strong>Beyond board benchmarks:</strong> Extending Anchor-state mixed-horizon branching to multi-turn software debugging, tool-augmented search, and scientific experimental design.</li>
+      </ul>
+    </section>
+
+    <footer class="site-footer">
+      <span>Mixed-Horizon Branching GRPO (MH-GRPO) · John Tzolas (2026) · 100% reproducible from cached JSONs.</span>
+      <span>
+        <a href="https://github.com/igtzolas179/mixed-horizon-grpo/blob/main/paper/MH_GRPO_Paper.pdf" target="_blank" rel="noopener noreferrer">Paper PDF ↗</a> ·
+        <a href="https://github.com/igtzolas179/mixed-horizon-grpo" target="_blank" rel="noopener noreferrer">GitHub Repo ↗</a> ·
+        <a href="../../index.html">All Tutorials</a>
+      </span>
+    </footer>
+  </main>
+</body>
+</html>

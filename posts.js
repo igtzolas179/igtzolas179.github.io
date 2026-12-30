@@ -48,6 +48,23 @@ window.POSTS = [
     ]
   },
   {
+    title: "Mixed-Horizon Branching GRPO (MH-GRPO): Multi-Turn Post-Training for LLMs",
+    section: "Tutorials",
+    featured: true,
+    visual: "mhgrpo",
+    accent: "blue",
+    date: "2026-12-30",
+    format: "Research Paper · 3 Live Labs + 300-Game Verified Benchmarks",
+    readTime: "20 min",
+    url: "./tutorials/mixed-horizon-grpo/index.html",
+    summary: "Fork G=4 branches from the same intermediate board state (Anchor) with heterogeneous lookahead horizons h=[1,2,3,4] inside one GRPO advantage group — trained from scratch in PyTorch on Qwen3-1.7B/4B (1% LoRA, zero SFT, zero tools) on a single 32 GB M1 Max. Lifts Zero-Oracle Code Breaker wins 6.3× (6% → 38%, p < 10⁻⁴) with 30.1% fewer rollout turns than uniform fixed depth, 0.0% skipped anchors, and 4.2× calmer KL on 5×5 Battleship.",
+    tags: ["GRPO", "LLM Post-Training", "RL", "PyTorch", "Research"],
+    extras: [
+      { label: "Paper PDF", url: "https://github.com/igtzolas179/mixed-horizon-grpo/blob/main/paper/MH_GRPO_Paper.pdf", external: true },
+      { label: "Code & Eval JSONs", url: "https://github.com/igtzolas179/mixed-horizon-grpo", external: true }
+    ]
+  },
+  {
     title: "How CUDA Runs on a GPU (Tesla T4)",
     section: "Tutorials", // "Tutorials" or "Posts"
     featured: true,

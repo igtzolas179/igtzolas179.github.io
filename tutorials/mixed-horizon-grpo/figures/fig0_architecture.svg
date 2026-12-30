@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 355" width="920" height="355" style="font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;background:#ffffff;">
+  <defs>
+    <marker id="arrB" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0,0 L7,3.5 L0,7 Z" fill="#0284c7"/></marker>
+    <marker id="arrV" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0,0 L7,3.5 L0,7 Z" fill="#7c3aed"/></marker>
+    <marker id="arrG" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0,0 L7,3.5 L0,7 Z" fill="#059669"/></marker>
+    <marker id="arrK" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0,0 L7,3.5 L0,7 Z" fill="#475569"/></marker>
+  </defs>
+
+  <!-- Anchor 1 -->
+  <rect x="14" y="28" width="182" height="66" rx="7" fill="#f8fafc" stroke="#0284c7" stroke-width="1.8"/>
+  <text x="105" y="55" text-anchor="middle" font-size="12" font-weight="700" fill="#0284c7">Anchor 1 (Opening)</text>
+  <text x="105" y="75" text-anchor="middle" font-size="11" fill="#334155">Turn 1 (Empty Board)</text>
+
+  <rect x="238" y="10" width="150" height="23" rx="4" fill="#ffffff" stroke="#94a3b8"/>
+  <text x="247" y="25" font-size="10.5" fill="#1e293b">h₁ = 1: T₁ (Greedy)</text>
+  <rect x="238" y="38" width="235" height="23" rx="4" fill="#ffffff" stroke="#94a3b8"/>
+  <text x="247" y="53" font-size="10.5" fill="#1e293b">h₂ = 2: T₁ → T₂</text>
+  <rect x="238" y="66" width="320" height="23" rx="4" fill="#ecfdf5" stroke="#059669" stroke-width="1.6"/>
+  <text x="247" y="81" font-size="10.5" font-weight="700" fill="#065f46">h₃ = 3: T₁ → T₂ → T₃ (Best)</text>
+  <rect x="238" y="94" width="405" height="23" rx="4" fill="#ffffff" stroke="#94a3b8"/>
+  <text x="247" y="109" font-size="10.5" fill="#1e293b">h₄ = 4: T₁ → T₂ → T₃ → T₄</text>
+
+  <line x1="196" y1="61" x2="236" y2="21" stroke="#0284c7" stroke-width="1.4" marker-end="url(#arrB)"/>
+  <line x1="196" y1="61" x2="236" y2="49" stroke="#0284c7" stroke-width="1.4" marker-end="url(#arrB)"/>
+  <line x1="196" y1="61" x2="236" y2="77" stroke="#0284c7" stroke-width="1.4" marker-end="url(#arrB)"/>
+  <line x1="196" y1="61" x2="236" y2="105" stroke="#0284c7" stroke-width="1.4" marker-end="url(#arrB)"/>
+
+  <line x1="655" y1="61" x2="700" y2="61" stroke="#475569" stroke-width="1.5" marker-end="url(#arrK)"/>
+  <rect x="704" y="28" width="202" height="66" rx="7" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.8"/>
+  <text x="805" y="49" text-anchor="middle" font-size="11.5" font-weight="700" fill="#7c3aed">GRPO Update #1</text>
+  <text x="805" y="66" text-anchor="middle" font-size="10.5" fill="#334155">10 turns → LoRA step</text>
+  <text x="805" y="82" text-anchor="middle" font-size="10" fill="#475569">weight 1 / (G · Tᵢ)</text>
+
+  <!-- Advance arrow 1->2 -->
+  <line x1="105" y1="94" x2="105" y2="150" stroke="#059669" stroke-width="1.6" stroke-dasharray="4,3" marker-end="url(#arrG)"/>
+  <text x="113" y="128" font-size="10" font-weight="700" fill="#059669">Advance Δ steps</text>
+
+  <!-- Anchor 2 -->
+  <rect x="14" y="154" width="182" height="66" rx="7" fill="#f8fafc" stroke="#7c3aed" stroke-width="1.8"/>
+  <text x="105" y="181" text-anchor="middle" font-size="12" font-weight="700" fill="#7c3aed">Anchor 2 (Midgame)</text>
+  <text x="105" y="201" text-anchor="middle" font-size="11" fill="#334155">Turn 3 (Partial Clues)</text>
+
+  <rect x="238" y="136" width="175" height="23" rx="4" fill="#ffffff" stroke="#94a3b8"/>
+  <text x="247" y="151" font-size="10.5" fill="#1e293b">h₁ = 1: Greedy (+1.05)</text>
+  <rect x="238" y="164" width="275" height="23" rx="4" fill="#ecfdf5" stroke="#059669" stroke-width="1.6"/>
+  <text x="247" y="179" font-size="10.5" font-weight="700" fill="#065f46">h₂ = 2: Sacrifice → WIN (+3.40)</text>
+  <rect x="238" y="192" width="320" height="23" rx="4" fill="#ffffff" stroke="#94a3b8"/>
+  <text x="247" y="207" font-size="10.5" fill="#1e293b">h₃ = 3: 3-Turn Plan</text>
+  <rect x="238" y="220" width="405" height="23" rx="4" fill="#ffffff" stroke="#94a3b8"/>
+  <text x="247" y="235" font-size="10.5" fill="#1e293b">h₄ = 4: 4-Turn Plan</text>
+
+  <line x1="196" y1="187" x2="236" y2="147" stroke="#7c3aed" stroke-width="1.4" marker-end="url(#arrV)"/>
+  <line x1="196" y1="187" x2="236" y2="175" stroke="#7c3aed" stroke-width="1.4" marker-end="url(#arrV)"/>
+  <line x1="196" y1="187" x2="236" y2="203" stroke="#7c3aed" stroke-width="1.4" marker-end="url(#arrV)"/>
+  <line x1="196" y1="187" x2="236" y2="231" stroke="#7c3aed" stroke-width="1.4" marker-end="url(#arrV)"/>
+
+  <line x1="655" y1="187" x2="700" y2="187" stroke="#475569" stroke-width="1.5" marker-end="url(#arrK)"/>
+  <rect x="704" y="154" width="202" height="66" rx="7" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.8"/>
+  <text x="805" y="177" text-anchor="middle" font-size="11.5" font-weight="700" fill="#7c3aed">GRPO Update #2</text>
+  <text x="805" y="195" text-anchor="middle" font-size="10.5" fill="#334155">Explore vs. Exploit</text>
+  <text x="805" y="211" text-anchor="middle" font-size="10" fill="#475569">(10 turns total)</text>
+
+  <!-- Advance arrow 2->3 -->
+  <line x1="105" y1="220" x2="105" y2="274" stroke="#059669" stroke-width="1.6" stroke-dasharray="4,3" marker-end="url(#arrG)"/>
+  <text x="113" y="253" font-size="10" font-weight="700" fill="#059669">Advance to Endgame</text>
+
+  <!-- Anchor 3 -->
+  <rect x="14" y="278" width="182" height="62" rx="7" fill="#f8fafc" stroke="#059669" stroke-width="1.8"/>
+  <text x="105" y="303" text-anchor="middle" font-size="12" font-weight="700" fill="#059669">Anchor 3 (Endgame)</text>
+  <text x="105" y="323" text-anchor="middle" font-size="11" fill="#334155">Turn 5 (Finishing)</text>
+
+  <line x1="196" y1="309" x2="236" y2="309" stroke="#059669" stroke-width="1.6" marker-end="url(#arrG)"/>
+  <rect x="238" y="280" width="405" height="58" rx="5" fill="#ecfdf5" stroke="#059669" stroke-width="1.6"/>
+  <text x="440" y="304" text-anchor="middle" font-size="11.5" font-weight="700" fill="#065f46">4 Mixed-Depth Endgame Timelines</text>
+  <text x="440" y="324" text-anchor="middle" font-size="10.5" fill="#047857">Early stop on win ⇒ Speed-Scaled Win Bonus</text>
+
+  <line x1="643" y1="309" x2="700" y2="309" stroke="#475569" stroke-width="1.5" marker-end="url(#arrK)"/>
+  <rect x="704" y="278" width="202" height="62" rx="7" fill="#ecfdf5" stroke="#059669" stroke-width="1.8"/>
+  <text x="805" y="303" text-anchor="middle" font-size="11.5" font-weight="700" fill="#059669">GRPO Update #3</text>
+  <text x="805" y="323" text-anchor="middle" font-size="10.5" fill="#334155">Endgame Closing → Next Ep</text>
+</svg>
