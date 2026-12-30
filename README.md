@@ -41,9 +41,9 @@ A zero-build, pure HTML/CSS/JS blog and interactive tutorial site — styled wit
     │   ├── styles.css / labs.js / img/     # 5 interactive labs (Q/K/V, 1/√d_k scaling, causal mask, MHA)
     │   └── src/superhero_attention.py      # Standalone pure-PyTorch Causal Multi-Head Self-Attention
     └── tree-models-from-scratch/
-        ├── index.html                      # Interactive Tree Models tutorial (11 pages + 9 live labs)
-        ├── data.js / labs.js               # Precomputed Boston & Weather datasets + interactive lab logic
-        └── src/custom_gbm_lib.py           # From-scratch PyTorch autograd Gradient Boosting implementation
+        ├── index.html                      # Interactive Tree Models tutorial (11 pages + 9 live labs + line-linked custom_gbm_lib.py)
+        ├── styles.css                      # Unified Modern Lab stylesheet
+        └── data.js / labs.js               # Precomputed Boston & Weather datasets + interactive lab logic
 ```
 
 ---

@@ -1233,7 +1233,19 @@ int tx = threadIdx.x % 16, ty = threadIdx.x / 16;</pre>
   <!-- ========================= TAB 5: SOURCE & COLAB ========================= -->
   <div id="code" hidden>
     <h1>Runnable CUDA source &amp; T4 lab.</h1>
-    <p class="lede">Complete, full-file programs matching the school picture — error-checked with <code>CUDA_CHECK</code>, verified against exact results, and timed with <code>cudaEvent</code>. Copy, download, or run them on a free Google Colab T4.</p>
+    <p class="lede">Complete, full-file programs matching the school picture — error-checked with <code>CUDA_CHECK</code>, verified against exact results, and timed with <code>cudaEvent</code>. Copy, download, or run every experiment on a real Tesla T4 in Google Colab.</p>
+
+    <div class="bridge" style="margin:0 0 18px;border-color:var(--accent);background:var(--accent-soft);">
+      <div style="max-width:44rem;">
+        <p style="color:var(--ink);margin-bottom:4px;"><strong>Run all examples on a free Tesla T4 in Google Colab</strong></p>
+        <p style="font-size:14.5px;">Compiles and benchmarks <code>vector_add.cu</code> (class-size sweep <code>32..1024</code>), naive vs. tiled matrix multiplication (<code>matrix_multiplication_1.cu</code> &amp; <code>matrix_multiplication_2_fast.cu</code>), the live <code>-DSKIP_SYNC_B</code> race condition, and the strided-load coalescing benchmark. <em>(In Colab: Runtime → Change runtime type → T4 GPU.)</em></p>
+        <p style="font-size:13px;margin-top:6px;font-family:var(--font-mono);">
+          <a href="./colab_t4_lab.ipynb" download>Download colab_t4_lab.ipynb ↓</a> &nbsp;·&nbsp;
+          <a href="./src/vector_add_cpu.py" download>Zero-GPU CPU walkthrough (vector_add_cpu.py) ↓</a>
+        </p>
+      </div>
+      <a href="https://colab.research.google.com/github/igtzolas179/igtzolas179.github.io/blob/main/tutorials/cuda-on-t4/colab_t4_lab.ipynb" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;gap:6px;background:var(--accent);color:var(--accent-ink);text-decoration:none;font-family:var(--font-mono);font-size:13px;font-weight:600;padding:10px 18px;border-radius:999px;white-space:nowrap;">Open in Google Colab (T4) ↗</a>
+    </div>
 
     <div class="subtabs" id="src-tabs">
       <button type="button" class="on" data-src="vec">vector_add.cu</button>
