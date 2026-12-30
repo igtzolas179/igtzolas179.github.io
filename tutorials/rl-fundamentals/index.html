@@ -511,6 +511,7 @@ main pre:not(.diagram) { white-space: pre-wrap; overflow-wrap: anywhere; }
     <a class="site-topbar-home" href="../../index.html">← Home<span class="home-extra"> · Tutorials</span></a>
     <nav class="site-topbar-nav" aria-label="Switch tutorial">
       <a href="../diffusion-trails-to-places/index.html">Diffusion</a>
+      <a href="../diffusion-guidance-nudge/index.html">1% Nudge</a>
       <a href="../cuda-on-t4/index.html">CUDA T4</a>
       <a href="../tree-models-from-scratch/index.html">Tree Models</a>
       <a href="./index.html" aria-current="page">Deep RL</a>
@@ -541,9 +542,9 @@ main pre:not(.diagram) { white-space: pre-wrap; overflow-wrap: anywhere; }
       <ol class="sub"><li><a href="#stale">Stale gradients</a></li><li><a href="#a3c-code">In code</a></li></ol></li>
     <li><a href="#gae"><span class="n">5</span>GAE</a>
       <ol class="sub"><li><a href="#gae-slots">Loop vs estimator</a></li><li><a href="#gae-delta">Building block δ</a></li><li><a href="#adv-vs-delta">Advantage vs δ</a></li><li><a href="#gae-nstep">A · n-step = sum of δ</a></li><li><a href="#gae-blend">B, C · GAE as an average</a></li><li><a href="#gae-core">Core: what survives</a></li><li><a href="#gae-finite">D · finite rollout</a></li><li><a href="#gae-chunks">Chunks, not episodes</a></li><li><a href="#gae-example">Worked example</a></li><li><a href="#gae-traces">Eligibility traces</a></li><li><a href="#gae-blame">Who shares the blame?</a></li><li><a href="#gamma-vs-lambda">γ vs λ</a></li><li><a href="#gae-algorithm">The algorithm</a></li><li><a href="#gae-chunk-example">5-step chunk example</a></li><li><a href="#gae-code">Code sketch</a></li><li><a href="#gae-minimalrl">In code</a></li></ol></li>
-    <li><a href="#gae2"><span class="n">5b</span>GAE 2 (simple)</a>
+    <li><a href="#gae2"><span class="n">5b</span>GAE · Quick Intuition</a>
       <ol class="sub"><li><a href="#gae2-surprise">1 · The surprise</a></li><li><a href="#gae2-share">2 · Share it backwards</a></li><li><a href="#gae2-lambda">3 · The knob λ</a></li><li><a href="#gae2-algorithm">4 · The algorithm</a></li><li><a href="#gae2-derive">5 · Where formulas come from</a></li><li><a href="#gae2-numbers">6 · Algorithm with numbers</a></li></ol></li>
-    <li><a href="#gae3"><span class="n">5c</span>GAE 3 (formulas &amp; lab)</a>
+    <li><a href="#gae3"><span class="n">5c</span>GAE · Derivation &amp; Lab</a>
       <ol class="sub"><li><a href="#gae3-intuition">1 · Intuitions &amp; metaphors</a></li><li><a href="#gae3-derivation">2 · Formula derivation</a></li><li><a href="#gae3-lab">3 · Interactive lab</a></li><li><a href="#gae3-algo">4 · Algorithm &amp; edge cases</a></li><li><a href="#gae3-code">5 · Production code</a></li></ol></li>
     <li><a href="#ppo"><span class="n">6</span>PPO</a>
       <ol class="sub"><li><a href="#ppo-ratio">Probability ratio</a></li><li><a href="#ppo-clip">Clipped objective</a></li><li><a href="#ppo-cases">Clipping cases</a></li><li><a href="#ppo-tray">Tray of probability</a></li><li><a href="#ppo-diagnostics">Diagnostics &amp; refinements</a></li><li><a href="#ppo-algorithm">Algorithm, frozen parts</a></li><li><a href="#ppo-code">Code sketch</a></li><li><a href="#ppo-minimalrl">In code (discrete)</a></li><li><a href="#ppo-continuous-code">In code (continuous)</a></li></ol></li>
@@ -1689,7 +1690,7 @@ The purple boxes are snapshots. Workers play and compute gradients with them, bu
   <!-- 5 -->
   <section id="gae">
     <div class="step-head"><span class="eyebrow"><b>Step 5</b> · how to score an action</span><h2>GAE: Generalized Advantage Estimation</h2></div>
-    <p class="new"><span class="tag">Pick your GAE depth</span><b>Step 5 (this page)</b> is the complete reference &amp; eligibility-trace view · <a href="#gae2"><b>5b · GAE 2</b></a> is the 5-minute plain-English intro · <a href="#gae3"><b>5c · GAE 3</b></a> has the telescoping derivation, <a href="#gae3-lab">interactive trajectory lab</a>, and batched PPO code.</p>
+    <p class="new"><span class="tag">Pick your GAE depth</span><b>Step 5 (this page)</b> is the complete reference &amp; eligibility-trace view · <a href="#gae2"><b>5b · Quick Intuition</b></a> is the 5-minute plain-English intro · <a href="#gae3"><b>5c · Derivation &amp; Lab</b></a> has the telescoping derivation, <a href="#gae3-lab">interactive trajectory lab</a>, and batched PPO code.</p>
     <p class="new"><span class="tag">Not an algorithm</span>GAE doesn't change how data is collected or how networks are updated. It only replaces <b>the formula for \(A_t\)</b>, e.g. step 3 of the A2C box. So "A2C + GAE" and "PPO + GAE" are both normal combinations.</p>
     <h3 id="gae-slots">Two independent choices: the loop and the estimator</h3>
     <p>Every actor-critic method on this page is two choices plugged together. GAE only fills the second one.</p>
@@ -2265,8 +2266,8 @@ critic_loss = ((returns - critic(states[:T])) ** 2).mean()   <span class="cm"># 
 
   <!-- 5b -->
   <section id="gae2">
-    <div class="step-head"><span class="eyebrow"><b>Step 5, simply</b> · the same idea in plain words</span><h2>GAE 2: the simple version</h2></div>
-    <p class="new"><span class="tag">Pick your GAE depth</span><b>5b (this page)</b> is the plain-English intro · want the full eligibility-trace deep dive? See <a href="#gae"><b>Step 5</b></a> · want the step-by-step derivation &amp; interactive lab? Jump to <a href="#gae3"><b>5c · GAE 3</b></a>.</p>
+    <div class="step-head"><span class="eyebrow"><b>Step 5b</b> · plain-English intuition</span><h2>GAE — Quick Intuition</h2></div>
+    <p class="new"><span class="tag">Pick your GAE depth</span><b>5b (this page)</b> is the plain-English intro · want the full eligibility-trace deep dive? See <a href="#gae"><b>Step 5</b></a> · want the step-by-step derivation &amp; interactive lab? Jump to <a href="#gae3"><b>5c · Derivation &amp; Lab</b></a>.</p>
     <p><b>The question GAE answers:</b> after the agent took an action, was that action <b>better or worse than usual</b>? That number is the <b>advantage</b>. The actor then makes good actions more likely and bad ones less likely.</p>
     <p>There are two simple ways to answer it, and both have a flaw:</p>
     <div class="cases">
@@ -2438,8 +2439,8 @@ with torch.no_grad():
 
   <!-- 5c -->
   <section id="gae3">
-    <div class="step-head"><span class="eyebrow"><b>Step 5c</b> · formulas, derivation &amp; interactive lab</span><h2>GAE 3: Derivation, intuition &amp; lab</h2></div>
-    <p class="new"><span class="tag">Pick your GAE depth</span><b>5c (this page)</b> gives the clean telescoping derivation, <a href="#gae3-lab">interactive trajectory lab</a>, and production PyTorch/NumPy code (Schulman et al., ICLR 2016) · for a gentler start see <a href="#gae2"><b>5b · GAE 2</b></a>, or <a href="#gae"><b>Step 5</b></a> for eligibility traces &amp; chunk mechanics.</p>
+    <div class="step-head"><span class="eyebrow"><b>Step 5c</b> · formulas, derivation &amp; interactive lab</span><h2>GAE — Derivation &amp; Interactive Lab</h2></div>
+    <p class="new"><span class="tag">Pick your GAE depth</span><b>5c (this page)</b> gives the clean telescoping derivation, <a href="#gae3-lab">interactive trajectory lab</a>, and production PyTorch/NumPy code (Schulman et al., ICLR 2016) · for a gentler start see <a href="#gae2"><b>5b · Quick Intuition</b></a>, or <a href="#gae"><b>Step 5</b></a> for eligibility traces &amp; chunk mechanics.</p>
 
     <p>Policy-gradient methods (PPO, TRPO, A2C) update \(\theta\) along the direction of actions that outperform expectation. That "how much better than average?" score is the <b>advantage function</b>:</p>
     <div class="math">\[

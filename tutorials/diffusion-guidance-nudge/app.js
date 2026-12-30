@@ -569,8 +569,13 @@
 
   /* -------------------- Theme & Boot -------------------- */
   function initTheme() {
+    if (window.SiteTheme) {
+      window.SiteTheme.syncButtons();
+      return;
+    }
     const btn = document.getElementById('theme-toggle');
-    const saved = localStorage.getItem('nudge-theme');
+    if (!btn) return;
+    const saved = localStorage.getItem('site-theme') || localStorage.getItem('nudge-theme');
     if (saved) document.documentElement.dataset.theme = saved;
     const syncLabel = () => {
       btn.textContent = document.documentElement.dataset.theme === 'light' ? '☾ Dark' : '☀ Light';
@@ -579,7 +584,7 @@
     btn.addEventListener('click', () => {
       const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
       document.documentElement.dataset.theme = next;
-      localStorage.setItem('nudge-theme', next);
+      localStorage.setItem('site-theme', next);
       syncLabel();
     });
   }

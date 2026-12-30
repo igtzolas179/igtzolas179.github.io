@@ -1,9 +1,13 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme-auto>
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Steering Diffusion for 1% of the Cost: Residual Nudge Networks, single-jump Flow Matching teleportation, watershed rigidity, and 4 live Float16 PyTorch models running in your browser." />
   <title>Steering Diffusion for 1% of the Cost — Trails to Places, Part 2</title>
+  <link rel="icon" type="image/svg+xml" href="../../favicon.svg" />
+  <script src="../../site-theme.js"></script>
+  <link rel="stylesheet" href="../../site-bar.css" />
   <link rel="stylesheet" href="../diffusion-trails-to-places/vendor/katex/katex.min.css" />
   <link rel="stylesheet" href="./styles.css" />
   <script defer src="../diffusion-trails-to-places/vendor/katex/katex.min.js"></script>
@@ -12,9 +16,26 @@
   <script defer src="./app.js"></script>
 </head>
 <body>
+  <header class="site-topbar" aria-label="Portfolio navigation">
+    <div class="site-topbar-inner">
+      <a class="site-topbar-home" href="../../index.html">← Home<span class="home-extra"> · Tutorials</span></a>
+      <nav class="site-topbar-nav" aria-label="Switch tutorial">
+        <a href="../diffusion-trails-to-places/index.html">Diffusion</a>
+        <a href="./index.html" aria-current="page">1% Nudge</a>
+        <a href="../cuda-on-t4/index.html">CUDA T4</a>
+        <a href="../tree-models-from-scratch/index.html">Tree Models</a>
+        <a href="../rl-fundamentals/index.html">Deep RL</a>
+        <a href="../nn-journalist/index.html">NN &amp; GNN</a>
+        <a href="../transformer-superheroes/index.html">Attention</a>
+      </nav>
+      <div class="site-topbar-actions">
+        <button class="site-topbar-theme" id="site-theme-toggle" data-site-theme-toggle type="button" aria-label="Toggle light and dark theme">☀ Light</button>
+      </div>
+    </div>
+  </header>
+
   <header class="site-header">
     <div class="brand-row">
-      <a class="nav-pill" href="../../index.html">← Home</a>
       <a class="nav-pill" href="../diffusion-trails-to-places/index.html">← Part 1: Trails to Places</a>
       <a class="brand" href="#top"><span class="brand-dot">●</span>Trails to Places · Part 2</a>
     </div>
@@ -25,7 +46,6 @@
       <a href="#teleport">04 Big Jump</a>
       <a href="#rigidity">05 Rigidity</a>
       <a href="#limits">06 Limits &amp; Code</a>
-      <button id="theme-toggle" class="theme-btn" type="button">☀ Light</button>
     </nav>
   </header>
 
@@ -95,7 +115,7 @@
     <!-- CHAPTER 02 -->
     <section id="wind" class="chapter">
       <div class="ch-kicker">02 · First Intuition — And Why Position Matters</div>
-      <h2>A uniform wind `(t, c)` vs. a position-aware nudge `(x_t, t, c)`</h2>
+      <h2>A uniform wind $(t, c)$ vs. a position-aware nudge $(x_t, t, c)$</h2>
       <p>
         Picture our <strong>concentric Earth shells</strong> from Part 1. The simplest guess is a tiny network that only sees which shell you're on ($t$) and which country you want ($c$) — <em>not</em> where you are on that shell ($x_t$). Geometrically, that applies one <strong>uniform wind</strong> across the entire shell of radius $t$:
       </p>

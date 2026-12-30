@@ -73,17 +73,26 @@ let flatBgCache = null;
 
 /* ==================== THEME ==================== */
 function applyTheme(theme) {
-  document.documentElement.dataset.theme = theme;
-  $('theme-toggle').textContent = theme === 'dark' ? '☀ Light' : '☾ Dark';
-  try { localStorage.setItem('t2p-theme', theme); } catch (_) {}
+  if (window.SiteTheme) {
+    window.SiteTheme.set(theme);
+  } else {
+    document.documentElement.dataset.theme = theme;
+    try { localStorage.setItem('site-theme', theme); localStorage.setItem('t2p-theme', theme); } catch (_) {}
+  }
+  const btn = $('theme-toggle');
+  if (btn) btn.textContent = theme === 'dark' ? '☀ Light' : '☾ Dark';
 }
-$('theme-toggle').addEventListener('click', () => {
-  applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
-});
-try {
-  const saved = localStorage.getItem('t2p-theme');
-  if (saved === 'light' || saved === 'dark') applyTheme(saved);
-} catch (_) {}
+if ($('theme-toggle')) {
+  $('theme-toggle').addEventListener('click', () => {
+    applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+  });
+}
+if (!window.SiteTheme) {
+  try {
+    const saved = localStorage.getItem('site-theme') || localStorage.getItem('t2p-theme');
+    if (saved === 'light' || saved === 'dark') applyTheme(saved);
+  } catch (_) {}
+}
 
 /* ==================== ROUTING ==================== */
 function showRoute(rawHash) {

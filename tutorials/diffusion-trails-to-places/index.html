@@ -7,6 +7,7 @@
   <title>Trails to Places · DDPM, Score Diffusion &amp; Flow Matching</title>
   <link rel="icon" type="image/svg+xml" href="../../favicon.svg">
   <script src="../../site-theme.js"></script>
+  <link rel="stylesheet" href="../../site-bar.css">
   <link rel="stylesheet" href="vendor/katex/katex.min.css">
   <link rel="stylesheet" href="styles.css">
   <script src="vendor/katex/katex.min.js" defer></script>
@@ -18,10 +19,28 @@
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
 
+  <header class="site-topbar" aria-label="Portfolio navigation">
+    <div class="site-topbar-inner">
+      <a class="site-topbar-home" href="../../index.html">← Home<span class="home-extra"> · Tutorials</span></a>
+      <nav class="site-topbar-nav" aria-label="Switch tutorial">
+        <a href="./index.html" aria-current="page">Diffusion</a>
+        <a href="../diffusion-guidance-nudge/index.html">1% Nudge</a>
+        <a href="../cuda-on-t4/index.html">CUDA T4</a>
+        <a href="../tree-models-from-scratch/index.html">Tree Models</a>
+        <a href="../rl-fundamentals/index.html">Deep RL</a>
+        <a href="../nn-journalist/index.html">NN &amp; GNN</a>
+        <a href="../transformer-superheroes/index.html">Attention</a>
+      </nav>
+      <div class="site-topbar-actions">
+        <button class="site-topbar-theme" id="site-theme-toggle" data-site-theme-toggle type="button" aria-label="Toggle light and dark theme">☀ Light</button>
+      </div>
+    </div>
+  </header>
+
   <header class="site-header">
     <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
-      <a href="../../index.html" style="font-family:var(--mono);font-size:0.8rem;text-decoration:none;color:var(--soft);padding:5px 10px;border:1px solid var(--rule);border-radius:8px;">← Home</a>
       <a class="brand" href="#home"><span class="brand-dot">✦</span> Trails to Places</a>
+      <a href="../diffusion-guidance-nudge/index.html" style="font-family:var(--mono);font-size:0.78rem;text-decoration:none;color:var(--soft);padding:5px 10px;border:1px solid var(--rule);border-radius:8px;">Part 2: 1% Nudge →</a>
     </div>
     <nav class="site-nav" aria-label="Main navigation">
       <a href="#home" data-route="home">Story</a>
@@ -31,7 +50,6 @@
     </nav>
     <div style="display:flex;align-items:center;gap:8px;">
       <span id="runtime-badge" class="mode-badge" title="Active inference engine">loading…</span>
-      <button id="theme-toggle" class="theme-btn" type="button" aria-label="Toggle light or dark theme" title="Toggle light / dark theme">☀ Light</button>
     </div>
   </header>
 
