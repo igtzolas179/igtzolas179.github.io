@@ -12,10 +12,12 @@
         }                                                                      \
     } while (0)
 
-// The lesson every student (thread) performs: one student, one index, one add.
+// KERNEL = the exact program (lesson plan) that EVERY SINGLE STUDENT (thread) runs.
+// All 1,000,192 students execute this same function in parallel (SPMD: Single Program, Multiple Data);
+// the only difference between students is their built-in name tags (blockIdx, blockDim, threadIdx).
 // The class whiteboard (shared memory) is unused; a, b, and c live in the storeroom (GDDR6).
 __global__ void addKernel(int *c, const int *a, const int *b, int size) {
-    // Class number times class size, plus this student's place in the class.
+    // Built-in CUDA variables: blockIdx.x = class ID, blockDim.x = class size, threadIdx.x = student ID.
     int i = blockIdx.x * blockDim.x + threadIdx.x;
     // The last class may be short: students past the end of the lists sit out.
     if (i < size) {

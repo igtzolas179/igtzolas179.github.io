@@ -15,7 +15,9 @@
         }                                                                      \
     } while (0)
 
-// Same lesson as matmul_naive: one student computes one element of C.
+// KERNEL = the exact program (lesson plan) that EVERY SINGLE STUDENT (thread) runs.
+// Every student runs this same function to compute one element C[row][col],
+// using its own built-in 2D name tags (blockIdx, blockDim, threadIdx).
 // This class keeps two 16x16 tiles on its whiteboard (shared memory).
 // Every student in the class can read the board; other classes cannot.
 //

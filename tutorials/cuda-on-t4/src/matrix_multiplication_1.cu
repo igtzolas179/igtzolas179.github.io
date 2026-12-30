@@ -13,7 +13,9 @@
         }                                                                      \
     } while (0)
 
-// One student computes one element of C.
+// KERNEL = the exact program (lesson plan) that EVERY SINGLE STUDENT (thread) runs.
+// Every student executes this same function and computes one element C[row][col],
+// using its own built-in 2D name tags (blockIdx, blockDim, threadIdx).
 // A class is 16 by 16 students (256 students = 8 rows/warps).
 // The class whiteboard (shared memory) stays blank: every factor is read
 // straight from the district storeroom (A and B in GDDR6).
