@@ -214,7 +214,7 @@
       <span class="eyebrow"><b>Step 1.3</b> · notebook 1_3_decision_tree_weighing_problem.ipynb</span>
       <h2>Maximum information: the 12-ball balance puzzle</h2>
     </div>
-    <p>You have <b>12 identical-looking balls</b>. Exactly <b>one</b> is defective — either slightly heavier or slightly lighter — and you have a two-pan balance scale. On your very first weighing, should you put 2, 3, 4, 5, or 6 balls on each side?</p>
+    <p>Adapted from <b>David MacKay's</b> classic example in <i>Information Theory, Inference, and Learning Algorithms</i> (Ch. 4): you have <b>12 identical-looking balls</b>. Exactly <b>one</b> is defective — either slightly heavier or slightly lighter — and you have a two-pan balance scale. On your very first weighing, should you put 2, 3, 4, 5, or 6 balls on each side?</p>
     <p>A balance scale has three possible outcomes: <code>Left_Heavier</code>, <code>Equilibrium</code>, or <code>Left_Lighter</code>. The maximum entropy a 3-way outcome can ever carry is \(\log_2(3) \approx 1.585\) bits, achieved <i>only</i> when all three outcomes are equally probable (\(\tfrac{1}{3}, \tfrac{1}{3}, \tfrac{1}{3}\)).</p>
     <p>With \(k\) balls on each pan (out of 12 total), the defective ball is left off the scale with probability \(\frac{12 - 2k}{12}\), and falls on either pan with probability \(\frac{k}{12}\) each. Setting those equal gives \(12 - 2k = k \implies k = 4\).</p>
 
@@ -552,6 +552,11 @@
           <p class="lab-readout" id="clf-s6-text" style="font-size:13px"></p>
         </div>
       </div>
+    </div>
+
+    <div class="analogy">
+      <span class="eyebrow">Bridge to XGBoost &amp; LightGBM</span>
+      <p>In Step 6 above, we ran PyTorch Adam inside every leaf to slide to the bottom of its 1D loss bowl \(\delta_k\). Production libraries like <b>XGBoost</b> and <b>LightGBM</b> skip the inner Adam loop by approximating that exact bowl with a 2nd-order Taylor parabola — using each row's first derivative \(g_i = \partial L / \partial z_i\) and second derivative (Hessian) \(h_i = \partial^2 L / \partial z_i^2\) — and jumping straight to the bottom in one closed-form Newton step: \(\delta_k^* = -\dfrac{\sum_{i \in k} g_i}{\sum_{i \in k} h_i + \lambda}\) (where \(\lambda\) is L2 leaf regularization).</p>
     </div>
   </section>
 
