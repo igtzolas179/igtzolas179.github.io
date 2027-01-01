@@ -71,11 +71,11 @@ window.POSTS = [
     visual: "cuda",
     accent: "emerald",
     date: "2026-12-22",
-    format: "Interactive · 6 parts + 40-SM simulator",
+    format: "Interactive · 7 parts + Triton & 40-SM simulator",
     readTime: "20 min",
     url: "./tutorials/cuda-on-t4/index.html",
-    summary: "One district, forty schools, four teachers per school. Zoom from CPU memory to a single warp lane, run a live 40-SM 4-resource placement simulator, break __syncthreads() in tiled matrix multiplication, and explore 1D vs. 2D name tags, coalescing, and warp divergence.",
-    tags: ["CUDA", "GPU", "Tesla T4", "Systems"],
+    summary: "One district, forty schools, four teachers per school. Zoom from CPU memory to a single warp lane, run a live 40-SM 4-resource placement simulator, break __syncthreads() in tiled matrix multiplication, explore coalescing & warp divergence, and bridge CUDA's student POV straight to Triton's class POV.",
+    tags: ["CUDA", "Triton", "GPU", "Tesla T4", "Systems"],
     extras: [
       { label: "Colab T4 lab", url: "https://colab.research.google.com/github/igtzolas179/igtzolas179.github.io/blob/main/tutorials/cuda-on-t4/colab_t4_lab.ipynb", external: true },
       { label: "Source (.cu)", url: "./tutorials/cuda-on-t4/src/vector_add.cu" }

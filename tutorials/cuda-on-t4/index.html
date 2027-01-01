@@ -711,6 +711,7 @@
     <button type="button" id="tab-tags" role="tab" aria-selected="false">4. Name tags &amp; traps</button>
     <button type="button" id="tab-code" role="tab" aria-selected="false">5. Source &amp; Colab</button>
     <button type="button" id="tab-clarify" role="tab" aria-selected="false">6. Clarifications</button>
+    <button type="button" id="tab-triton" role="tab" aria-selected="false">7. Triton &amp; CUDA</button>
   </div>
 
   <!-- ========================= TAB 1: THE DISTRICT ========================= -->
@@ -1413,8 +1414,109 @@ int tx = threadIdx.x % 16, ty = threadIdx.x / 16;</pre>
     </div>
 
     <div class="bridge" style="margin-top:18px;">
-      <p><strong>Want to watch those 4 resource limits collide live?</strong> Jump back to the 40-school placement simulator and dial registers, shared memory, or block size up and down.</p>
-      <button type="button" data-go-tab="launch">Open 2. Launch &amp; placement simulator →</button>
+      <p><strong>Curious how modern Python GPU kernels abstract this?</strong> See how Triton flips the same school model from <i>student POV</i> to <i>class POV</i> using vector addition.</p>
+      <button type="button" data-go-tab="triton">Open 7. Triton &amp; CUDA →</button>
+    </div>
+  </div>
+
+  <!-- ========================= TAB 7: TRITON & CUDA ========================= -->
+  <div id="triton" hidden>
+    <h1>Triton &amp; CUDA: class POV vs. student POV.</h1>
+    <p class="lede">The exact same Tesla T4 hardware — 40 schools, 4 teachers, rigid 32-seat warps, and GDDR6 storeroom — programmed one level higher. All differences below are illustrated using the <b>vector addition</b> example (comparing our <code>vector_add.cu</code> with the official Triton <a href="https://triton-lang.org/main/getting-started/tutorials/01-vector-add.html" target="_blank" rel="noopener noreferrer" style="color:var(--accent);">01-vector-add ↗</a> tutorial).</p>
+
+    <div class="qa">
+      <section class="wide">
+        <h3>The core mental flip: is Triton code written for the class that is loaded?</h3>
+        <p><b>Yes — 100%.</b> That is the fundamental difference between CUDA and Triton:</p>
+        <ul class="checks">
+          <li><b>CUDA (Student POV):</b> Your kernel is the lesson plan for <b>one individual student</b> (<code>threadIdx.x</code>). You manage seat math, shared-memory whiteboards, and <code>__syncthreads()</code> claps by hand.</li>
+          <li><b>Triton (Class POV):</b> Your <code>@triton.jit</code> kernel is the lesson plan for <b>one whole class</b> (a "program" / block) loaded onto a school (SM). You hand the entire class a tile of work at once, and the Triton compiler automatically maps it onto rigid 32-seat warps across the 4 teachers, coalesces bus loads, and inserts barriers.</li>
+          <li><b>One crucial hardware nuance — <code>BLOCK_SIZE</code> ≠ number of students:</b> In Triton vector addition, <code>BLOCK_SIZE = 1024</code> is the number of <i>elements</i> on the class's worksheet — <b>not</b> the number of physical students. Physical students in the class equal <code>num_warps × 32</code> (default <code>num_warps = 4</code> → <b>128 students</b>, 1 warp per teacher on a T4). So each of those 128 students silently handles <code>1024 / 128 = 8</code> numbers in registers, managed invisibly by the compiler.</li>
+        </ul>
+      </section>
+
+      <section class="wide">
+        <h3>CUDA vs. Triton in the school model (Vector Addition)</h3>
+        <table class="cmp">
+          <thead>
+            <tr><th>Concept</th><th>School analogy</th><th>CUDA (Student POV)</th><th>Triton (Class POV)</th></tr>
+          </thead>
+          <tbody>
+            <tr><th>Who runs the kernel?</th><td>Lesson plan recipient</td><td>1 individual student (<code>thread</code>)</td><td>1 whole class (<code>program</code> / block)</td></tr>
+            <tr><th>Class ID</th><td>Which class am I?</td><td><code>blockIdx.x</code></td><td><code>tl.program_id(axis=0)</code></td></tr>
+            <tr><th>Number of classes</th><td>Classes queued for 40 schools</td><td><code>gridDim.x</code></td><td><code>grid = (triton.cdiv(N, BLOCK_SIZE),)</code></td></tr>
+            <tr><th>Item / seat indices</th><td>Which entries to work on</td><td><code>threadIdx.x</code> (1 item/student)</td><td><code>tl.arange(0, BLOCK_SIZE)</code> (whole tile)</td></tr>
+            <tr><th>Physical students</th><td>Rigid 32-seat warps on the SM</td><td><code>blockDim.x</code> (you pick directly)</td><td><code>num_warps * 32</code> (default <code>4 × 32 = 128</code>)</td></tr>
+            <tr><th>Boundary guard</th><td>Last class past end of list</td><td><code>if (i &lt; size)</code></td><td><code>mask = offsets &lt; n_elements</code></td></tr>
+            <tr><th>Coalescing &amp; warps</th><td>Bus lanes &amp; teacher scheduling</td><td>Orchestrated manually</td><td>Compiler lowers from your tile layout</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="wide">
+        <h3>Side-by-side: Vector Addition in CUDA vs. Triton</h3>
+        <p>Compare how the exact same job — adding two 1D lists in the GDDR6 storeroom — is written from one student's desk in CUDA versus for the whole class in Triton (<a href="./src/vector_add_triton.py" download style="color:var(--accent);font-family:var(--font-mono);font-size:13px;">download vector_add_triton.py</a>).</p>
+        <div class="codepair">
+          <div>
+            <p class="codehead">CUDA — vector_add.cu (1 student's recipe)</p>
+<pre>// Executed by EVERY SINGLE STUDENT (thread) in parallel.
+__global__ void addKernel(
+    int *c, const int *a, const int *b, int size
+) {
+    // 1. Read my name tags: class ID, class size, seat ID
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+
+    // 2. Last class may overhang the end of the shelf
+    if (i &lt; size) {
+        // 3. One student fetches a[i], b[i] from GDDR6,
+        //    adds on their desk, writes c[i] back
+        c[i] = a[i] + b[i];
+    }
+}
+
+// Host launch: choose BOTH classes AND students/class
+int threadsPerBlock = 256; // 8 rigid 32-seat warps
+int blocksPerGrid   = (size + threadsPerBlock - 1)
+                      / threadsPerBlock;
+addKernel&lt;&lt;&lt;blocksPerGrid, threadsPerBlock&gt;&gt;&gt;(
+    dev_c, dev_a, dev_b, size
+);</pre>
+          </div>
+          <div>
+            <p class="codehead">Triton — vector_add_triton.py (1 whole class's recipe)</p>
+<pre># Executed by ONE WHOLE CLASS (program / block) on an SM.
+@triton.jit
+def add_kernel(
+    x_ptr, y_ptr, output_ptr, n_elements,
+    BLOCK_SIZE: tl.constexpr, # items on ONE class's worksheet
+):
+    # 1. "Which class am I?" (== CUDA blockIdx.x)
+    pid = tl.program_id(axis=0)
+
+    # 2. Give the WHOLE class its contiguous slice of indices
+    #    (compiler splits across num_warps=4 -&gt; 128 students)
+    offsets = pid * BLOCK_SIZE + tl.arange(0, BLOCK_SIZE)
+
+    # 3. Boundary mask for the last class (== if (i &lt; size))
+    mask = offsets &lt; n_elements
+
+    # 4. Coalesced storeroom load -&gt; desk add -&gt; store
+    x = tl.load(x_ptr + offsets, mask=mask)
+    y = tl.load(y_ptr + offsets, mask=mask)
+    tl.store(output_ptr + offsets, x + y, mask=mask)
+
+# Host launch: choose ONLY how many classes (no blockDim!)
+grid = lambda meta: (triton.cdiv(n, meta["BLOCK_SIZE"]),)
+add_kernel[grid](x, y, out, n, BLOCK_SIZE=1024)</pre>
+          </div>
+        </div>
+        <p class="sumline"><b>Takeaway:</b> Triton hides <code>threadIdx</code>, warp slicing, and manual shared-memory bookkeeping — but the school hardware underneath never goes away. Understanding 40 schools, 4 teachers, rigid 32-seat warps, and coalesced bus reads is exactly what lets you choose good <code>BLOCK_SIZE</code> tiles and <code>num_warps</code> in Triton.</p>
+      </section>
+    </div>
+
+    <div class="bridge" style="margin-top:18px;">
+      <p><strong>Want to run the full CUDA kernels on a real Tesla T4?</strong> Open the source viewer and launch the interactive Google Colab T4 notebook.</p>
+      <button type="button" data-go-tab="code">Open 5. Source &amp; Colab →</button>
     </div>
   </div>
 </div>
@@ -2228,7 +2330,7 @@ function renderClarifyDiagram() {
 document.getElementById("sm-cycle-btn").addEventListener("click", () => { smCycle++; renderClarifyDiagram(); });
 
 /* ========================= TAB NAVIGATION ========================= */
-const TABS = { district: "tour", launch: "launch", class: "room", tags: "tags", code: "code", clarify: "clarify" };
+const TABS = { district: "tour", launch: "launch", class: "room", tags: "tags", code: "code", clarify: "clarify", triton: "triton" };
 function showTab(which) {
   Object.entries(TABS).forEach(([key, id]) => {
     const on = key === which;
